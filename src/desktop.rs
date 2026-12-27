@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 工作簿目录的桌面实例锁、CLI 私有管道或用户选择的 MOD、共用的场景快照与 Tauri 2
+ * [INPUT]: 工作簿目录的桌面实例锁、CLI 私有管道或用户选择的 MOD 和本体目录、共用的场景快照与 Tauri 2
  * [OUTPUT]: 启动时只读检查版本、本机应用窗口、场景检索、工作簿预览、确认应用地形码或 SCO、通用 Agent 提示词、当前窗口摘要与 PNG 文件
  * [POS]: 单窗口桌面，只有已展示的草稿可经本机确认进入事务
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -168,8 +168,9 @@ async fn library(state: State<'_, Session>, choose: bool) -> Reply<Value> {
     let Some(root) = root else {
         return Ok(Value::Null);
     };
+    let game = get(&state.game)?;
     let (root, result) = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
-        let p = Project::open(&root)?;
+        let p = Project::open(&root, game.as_deref())?;
         let name = p.root.file_name().unwrap_or_default().to_string_lossy();
         let rows = crate::list(&p, &None);
         let obj = json!({"title":name,"scenes":rows});
@@ -305,7 +306,7 @@ async fn tab_action(
     };
     background(move || {
         if action == "new" {
-            let p = Project::open(&root.context("请选择 MOD")?)?;
+            let p = Project::open(&root.context("请选择 MOD")?, game.as_deref())?;
             let s = p.load(&id)?;
             return draft::Source {
                 project: &p,

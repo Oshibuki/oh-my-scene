@@ -1,6 +1,6 @@
 /*
- * [INPUT]: 用户指定 MOD、编译表及 SceneObj
- * [OUTPUT]: 自然植被表与标记、场景地名、地形码与声明水位、模型匹配状态和内容版本
+ * [INPUT]: 用户指定 MOD、本体目录、编译表及 SceneObj
+ * [OUTPUT]: 手工与自然植被共用的定义、来源与标记、场景地名、地形码与声明水位、模型匹配状态和内容版本
  * [POS]: 受限文件读取及名称解析
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -41,6 +41,9 @@ pub struct Project {
     pub sites: BTreeMap<String, Site>,
     pub defs: Vec<Def>,
     pub digest: String,
+    pub flora_source: Option<&'static str>,
+    pub flora_issue: Option<String>,
+    game: Option<PathBuf>,
     labels: BTreeMap<String, String>,
 }
 pub struct Snapshot {
@@ -77,7 +80,7 @@ fn table(root: &Path, name: &str) -> Result<String> {
         .trim_start_matches('\u{feff}')
         .to_owned())
 }
-fn definitions(props: &str, flora: &str) -> Result<Vec<Def>> {
+fn prop_definitions(props: &str) -> Result<Vec<Def>> {
     let mut defs = vec![];
     for line in props.lines().filter(|s| s.trim_start().starts_with("spr_")) {
         let f: Vec<_> = line.split_whitespace().collect();
@@ -104,6 +107,10 @@ fn definitions(props: &str, flora: &str) -> Result<Vec<Def>> {
             "场景道具数量不符"
         );
     }
+    Ok(defs)
+}
+fn flora_definitions(flora: &str) -> Result<Vec<Def>> {
+    let mut defs = vec![];
     if flora.trim().is_empty() {
         return Ok(defs);
     }
@@ -241,41 +248,64 @@ impl Project {
         }
         id.replace('_', " ")
     }
-    pub fn natural_defs(&self, game: Option<&Path>) -> Result<(Vec<Def>, &'static str)> {
+    // ---- 手工摆放和自然层共用同一张表，不能跨表拼接种类编号 ----
+    fn flora_table(&self) -> Result<(String, Option<&'static str>)> {
+        let root = (!self.root.as_os_str().is_empty()).then_some(&self.root);
         for (dir, label) in [
-            (
-                (!self.root.as_os_str().is_empty()).then(|| self.root.join("Data")),
-                "mod/Data",
-            ),
-            (Some(self.root.clone()), "mod"),
-            (game.map(|g| g.join("Data")), "game/Data"),
+            (root.map(|p| p.join("Data")), "mod/Data"),
+            (root.cloned(), "mod"),
+            (self.game.as_ref().map(|g| g.join("Data")), "game/Data"),
         ] {
             let Some(dir) = dir else { continue };
-            if dir.as_os_str().is_empty() || !dir.try_exists()? {
+            if !dir.try_exists()? {
                 continue;
             }
             ensure!(dir.symlink_metadata()?.is_dir(), "Data 目录无效");
             let text = table(&dir, "flora_kinds.txt")?;
             if !text.trim().is_empty() {
-                return Ok((definitions("", &text)?, label));
+                return Ok((text, Some(label)));
             }
         }
-        anyhow::bail!("未找到 flora_kinds.txt")
+        Ok((String::new(), None))
     }
-    pub fn open(root: &Path) -> Result<Self> {
+    fn load_flora(&mut self) -> Result<String> {
+        let (text, source) = self.flora_table()?;
+        self.flora_source = source;
+        match flora_definitions(&text) {
+            Ok(defs) => self.defs.extend(defs),
+            Err(e) => self.flora_issue = Some(format!("flora_kinds.txt 解析失败 · {e}")),
+        }
+        Ok(text)
+    }
+    pub fn standalone(game: Option<&Path>) -> Result<Self> {
+        let mut p = Self {
+            game: game.map(Path::to_owned),
+            ..Self::default()
+        };
+        p.load_flora()?;
+        Ok(p)
+    }
+    pub fn open(root: &Path, game: Option<&Path>) -> Result<Self> {
         let root = root.canonicalize()?;
         regular(&root.join("module.ini")).context("请指定含 module.ini 的 MOD 根目录")?;
         let txt = table(&root, "scenes.txt")?;
         let props = table(&root, "scene_props.txt")?;
-        let flora = table(&root, "flora_kinds.txt")?;
-        let digest = hash(&[txt.as_bytes(), props.as_bytes(), flora.as_bytes()]);
-        Ok(Self {
+        let mut p = Self {
             labels: labels(&root),
             sites: sites(&root, &txt)?,
-            defs: definitions(&props, &flora)?,
+            defs: prop_definitions(&props)?,
+            game: game
+                .map(Path::to_owned)
+                .or_else(|| crate::assets::find_game(&root)),
             root,
-            digest,
-        })
+            ..Self::default()
+        };
+        let flora = p.load_flora()?;
+        p.digest = hash(&[txt.as_bytes(), props.as_bytes(), flora.as_bytes()]);
+        Ok(p)
+    }
+    pub fn reopen(&self) -> Result<Self> {
+        Self::open(&self.root, self.game.as_deref())
     }
     pub fn load(&self, name: &str) -> Result<Snapshot> {
         let name = name.to_ascii_lowercase();

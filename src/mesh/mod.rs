@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 版本化工作簿、原场景、空间操作列表
+ * [INPUT]: 版本化工作簿、原场景和本体目录、空间操作列表
  * [OUTPUT]: 排除生成操作后的高差笔刷、拓扑与入口验证结果和只读查询
  * [POS]: 分阶段执行空间编辑，复用同一资源索引
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -92,7 +92,7 @@ pub fn query(cli: &crate::Cli, q: &Query) -> Result<Value> {
         let (p, s, _) = t.resolved()?;
         (p, s, t.level, Some(t.version), t.game.clone())
     } else {
-        let p = crate::Project::open(&cli.module)?;
+        let p = crate::Project::open(&cli.module, cli.game.as_deref())?;
         let s = p.load(q.scene.as_deref().context("需要场景名")?)?;
         (p, s, cli.water_level, None, cli.game.clone())
     };

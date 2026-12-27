@@ -1,5 +1,5 @@
 /*
- * [INPUT]: MOD 或本体植被标记、地形码和叠加笔刷后的地表三角网
+ * [INPUT]: Project 共用的植被定义与标记、地形码和叠加笔刷后的地表三角网
  * [OUTPUT]: 可复现的草、灌木、树、岩石估算分布与渲染批次
  * [POS]: 只读自然层，不参与 SCO 编号、落点、寻路或碰撞
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -8,7 +8,7 @@ use super::super::{Landscape, Terrain, noise::Random};
 use crate::project::{Def, Project};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 const GRASS: u64 = 0x80000;
 const GREEN: u64 = 0x100000;
@@ -68,19 +68,17 @@ fn suitable(t: &Terrain, xy: [f32; 2], flags: u64) -> Option<f32> {
     (z > t.plane + 0.05).then_some(z)
 }
 impl Nature {
-    pub fn sample(land: &Landscape, p: &Project, game: Option<&Path>) -> Self {
+    pub fn sample(land: &Landscape, p: &Project) -> Self {
         let Some(t) = land.mesh.as_ref() else {
             return Self::default();
         };
-        let (defs, source) = match p.natural_defs(game) {
-            Ok(v) => v,
-            Err(e) => {
-                return Self {
-                    summary: json!({"estimated":true,"reason":e.to_string()}),
-                    ..Default::default()
-                };
-            }
-        };
+        if p.flora_source.is_none() || p.flora_issue.is_some() {
+            let reason = p.flora_issue.as_deref().unwrap_or("未找到 flora_kinds.txt");
+            return Self {
+                summary: json!({"estimated":true,"reason":reason}),
+                ..Default::default()
+            };
+        }
         let [_, _, seed, _, biome, options] = t.code.0;
         let region = habitat(biome >> 28);
         let level = ((biome >> 21) & 127) as f32 / 127.;
@@ -90,7 +88,7 @@ impl Nature {
         let mut limited = false;
         let mut candidates = [0.; 4];
         let mut species = vec![];
-        for d in &defs {
+        for d in p.defs.iter().filter(|d| d.kind == "flora") {
             if d.flags & region == 0 {
                 continue;
             }
@@ -114,7 +112,7 @@ impl Nature {
             counts[k] += result.scatter(t, d, k, attempts, &mut rng);
         }
         let [grass, shrub, tree, rock] = counts;
-        result.summary = json!({"estimated":true,"source":source,"limited":limited,"grass":grass,"shrub":shrub,"tree":tree,"rock":rock,"total":grass+shrub+tree+rock});
+        result.summary = json!({"estimated":true,"source":p.flora_source,"limited":limited,"grass":grass,"shrub":shrub,"tree":tree,"rock":rock,"total":grass+shrub+tree+rock});
         result
     }
     fn scatter(

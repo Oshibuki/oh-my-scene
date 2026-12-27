@@ -59,6 +59,7 @@ description: 在本机查询和布置《骑马与砍杀：战团》MOD 的 SCO �
 - 示例 `terrain --tab ID --set '{"vegetation":20,"disable_grass":false,"flora_seed":42}'`。把返回的 request 对象单独保存为 plan.json，核对版本并用 `draft save ID --version N --request @plan.json` 整份保存，不加 --append。没有 request 时没有要保存的新方案。restores_original 表示会清空这份草稿，先征求同意。
 - 每份草稿最多一个 `{"op":"terrain.generate","set":{"hill_height":35,"place_river":true}}`，也可传 code。先生成基础地形，再应用 SCO 修正和画笔。室内、任务随机场景或原涂层网格不兼容时停止。别删除旧地表来绕过检查。
 - region_type 为 2 草原、3 平原、4 雪地、5 沙漠，森林变体依次为 10 至 13。size_x/y 为 1 至 1023 米，region_detail 为 0 至 3，实际步长为 2 至 5 米。hill_height、valley_size、ruggedness、vegetation 为 0 至 127。terrain_seed、river_seed、flora_seed 为 0 至 2147483647。place_river、deep_water、disable_grass、shade_occluded 为布尔值。
+- 树木缺失先用 `inspect SCENE --kind flora` 或 `draft inspect ID --kind flora` 查手工对象、flora_source 和 flora_issue。植被表优先级为 MOD Data、MOD 根目录、本体 Data。缺表先核对本体路径，不要改密度或补种来代替已有对象。
 - 减少自然树木可降低 vegetation。预览中设为 0 仍可长草，另设 disable_grass 为 true 可关草。局部铺路用 terrain.paint。自然层来自 flora_kinds.txt，位置、数量是估算，不进入 SCO 或导航，不替代游戏验证。不要把估算实例当手工物件移动或删除。
 - 凡有 terrain.generate，明确告知会改变 scenes.txt 的目标地形码，检查 terrain_change 和 sco_changed。原有物体和寻路不会随山坡自动抬升。确认后才能应用。工具不写 Python，若作者使用模块系统，提示在下次编译前将 terrain_change.after 同步至对应 module_scenes.py 条目。
 

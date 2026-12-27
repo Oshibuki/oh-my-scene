@@ -70,7 +70,7 @@
 | Windows | [x64 ZIP](https://openbrfstudio.okethan.com/downloads/oh-my-scene/oh-my-scene-windows-x64.zip) | 解压后打开 `oh-my-scene.exe`，需要 WebView2。 |
 | macOS | [Apple 芯片 ZIP](https://openbrfstudio.okethan.com/downloads/oh-my-scene/oh-my-scene-macos-arm64.zip) | 将应用移到「应用程序」。本地签名，未经 Apple 公证。 |
 
-桌面界面为简体中文，预览需要 WebGL 2。安装包不含游戏和 MOD 资源。[校验下载文件](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
+桌面界面为简体中文，预览需要 WebGL 2。安装包不含游戏和 MOD 资源。树木缺失时，请先关联战团本体目录，再查看「场景信息」里的资源提示。[校验下载文件](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
 
 启动时自动检查新版。Agent 会先说明版本和变化，等你同意、保存并退出后再更新。安装时保留旧版备份。[更新说明](docs/guide.md#更新应用)
 

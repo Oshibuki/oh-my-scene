@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 命令行子命令、稳定标签和版本
+ * [INPUT]: 命令行子命令和本体目录、稳定标签和版本
  * [OUTPUT]: 隔离草稿、草稿取点、对象、历史查询、显式应用和切换标签
  * [POS]: 外部 Agent 的草稿入口，保存不抢焦点
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -92,7 +92,7 @@ pub fn run(cli: &Cli, action: &Action) -> Result<Value> {
     let book = read()?;
     match action {
         New { scene, name, open } => {
-            let p = Project::open(&cli.module)?;
+            let p = Project::open(&cli.module, cli.game.as_deref())?;
             let s = p.load(scene)?;
             let tab = Source {
                 project: &p,

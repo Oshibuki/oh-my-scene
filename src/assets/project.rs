@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 目录、环境变量与 module.ini
- * [OUTPUT]: 资源包顺序及贴图索引
+ * [OUTPUT]: 共用的本体目录发现、资源包顺序及贴图索引
  * [POS]: 场景资源库的只读定位层
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -42,7 +42,7 @@ pub(crate) fn files(dir: &Path, ext: &str) -> Result<Files> {
     Ok(result)
 }
 
-fn find_game(module: &Path) -> Option<PathBuf> {
+pub(crate) fn find_game(module: &Path) -> Option<PathBuf> {
     let mut dirs = vec![
         env::var_os("WARBAND_DIR").map(PathBuf::from),
         module.parent()?.parent().map(Path::to_owned),

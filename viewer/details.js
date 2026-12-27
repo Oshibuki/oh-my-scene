@@ -1,6 +1,6 @@
 /*
  * [INPUT]: world 的取点结果、Rust 场景元信息和检查列表
- * [OUTPUT]: 展示地形可信度、仅供预览区域的 XY、估算植被与地形参数、碰撞图层和场景检查
+ * [OUTPUT]: 展示地形可信度、仅供预览区域的 XY、手工植被定义与自动生成密度、碰撞图层和场景检查
  * [POS]: 只读面板，不参与场景数据修改
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -108,6 +108,12 @@ export function report(data,rows,pending,locate){
   node.replaceChildren()
   row(node,'场景',data.name)
   row(node,'对象',rows.length)
+  const placed=rows.filter(o=>o.kind==='flora').length
+  if(placed){
+    row(node,'手工植被（含岩石）',placed)
+    if(data.floraIssue)append(node,'p',data.floraIssue)
+    else if(!data.floraSource)append(node,'p','未找到 flora_kinds.txt。请关联战团本体目录，或检查 MOD 的 Data 文件夹。')
+  }
   row(node,'寻路面',data.faces.length)
   if(t.preview_only){
     row(node,'地形','仅供预览')
@@ -140,11 +146,11 @@ export function report(data,rows,pending,locate){
     row(node,'地形范围',t.extent.join(' × ')+' m')
     const settings=t.generator?.settings,n=data.nature?.summary
     if(settings){
-      row(node,'自然植被',settings.vegetation+' / 127')
+      row(node,'自动植被密度',settings.vegetation+' / 127')
       row(node,'自动长草',settings.disable_grass?'关':'开')
       row(node,'植被种子',settings.flora_seed)
     }
-    if(n?.reason)append(node,'p','无自然层预览 · '+n.reason)
+    if(n?.reason&&!placed)append(node,'p','无自然层预览 · '+n.reason)
     if(n?.total){
       row(node,'自然层估算',n.total+' 处')
       append(node,'p','位置和数量为'+(n.limited?'限量采样':'估算')+'，实际以游戏为准。可在图层中隐藏。')

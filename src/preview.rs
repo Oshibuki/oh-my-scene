@@ -1,6 +1,6 @@
 /*
  * [INPUT]: assets 只读资源索引、World 资源目录、可显示的地形含仅预览网格、原场景与可选变更计划
- * [OUTPUT]: 估算植被批次、统一的桌面和离线三维数据、布置请求与来源、原始编号、碰撞体、地表与寻路双版本、室内标志、布局检查和缺失清单
+ * [OUTPUT]: 手工植被定义来源、估算植被批次、统一的桌面和离线三维数据、布置请求与来源、原始编号、碰撞体、地表与寻路双版本、室内标志、布局检查和缺失清单
  * [POS]: 查看器数据打包、持久化标签、无本机路径的离线提示词、启动与定位截图读写
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -126,8 +126,7 @@ fn nature(
     c: Option<&Catalog>,
     lib: &mut Library,
 ) -> Value {
-    let mut n =
-        crate::terrain::environment::Nature::sample(land, world.project, world.game.as_deref());
+    let mut n = crate::terrain::environment::Nature::sample(land, world.project);
     let mut missing = vec![];
     let mut budget = 2_500_000usize;
     let main_issues = std::mem::take(&mut lib.missing);
@@ -219,7 +218,7 @@ pub fn snapshot(
         "指定的聚焦对象不存在"
     );
     let surface = world.land.summary();
-    let data = json!({"name":s.name,"title":p.title(&s.name),"revision":s.revision,"original":original,"proposed":proposed,
+    let data = json!({"name":s.name,"title":p.title(&s.name),"revision":s.revision,"original":original,"proposed":proposed,"floraSource":p.flora_source,"floraIssue":p.flora_issue,
         "request":plan.map(|x|&x.request),"insertedBy":plan.map(|x|&x.inserted_by),
         "removed":plan.map(|x|&x.removed),"added":plan.map(|x|&x.added),"originalIds":plan.map(|x|&x.original_ids),
         "alternate":alternate,"nature":natural,"spatial":plan.map(|p|&p.spatial),"ground":ground,"focus":focus,"vertices":s.scene.vertices,"faces":s.scene.faces,"bodies":lib.bodies,"models":lib.models,"textures":lib.textures,

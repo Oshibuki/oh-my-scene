@@ -1,6 +1,6 @@
 /*
  * [INPUT]: module.ini、物品表、BRF、DDS 和可选本体路径
- * [OUTPUT]: Catalog 的分件、贴图、材质、碰撞与几何查询
+ * [OUTPUT]: 本体目录发现和 Catalog 的分件、贴图、材质、碰撞与几何查询
  * [POS]: 场景预览和定位共用的只读资源索引，源自 OpenBRF Studio 的静态读取逻辑
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -14,6 +14,7 @@ mod textures;
 use anyhow::{Context, Result};
 pub use brf::{Body, Geometry};
 use brf::{Material, Mesh};
+pub(crate) use project::find_game;
 use std::{collections::HashMap, fs, path::Path};
 use textures::Images;
 

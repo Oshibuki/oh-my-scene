@@ -1,6 +1,6 @@
 /*
  * [INPUT]: agent/SKILL.md、只读资源索引、MOD 路径、CLI 参数、JSON 请求或请求文件
- * [OUTPUT]: 地形生成、版本检查与确认更新、创建克隆、网格读写、含仅预览标志的场景检查、地表与模型多层查询、变更计划、确认写入、桌面窗口、PNG 截图、截图位置、标签、草稿与通用 Agent 说明
+ * [OUTPUT]: 地形生成、版本检查与确认更新、创建克隆、网格读写、含植被表来源和仅预览标志的场景检查、地表与模型多层查询、变更计划、确认写入、桌面窗口、PNG 截图、截图位置、标签、草稿与通用 Agent 说明
  * [POS]: 独立场景工具入口
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -236,7 +236,7 @@ fn inspect_source(
     }
     Ok(
         json!({"scene":src.name,"title":p.title(&src.name),"revision":src.revision,"version":s.version,"counts":counts,"conflicts":conflicts,
-        "site":p.sites[&src.name],"bindings":bindings,"terrain":s.terrain.as_ref().map(|g|g.size),
+        "site":p.sites[&src.name],"flora_source":p.flora_source,"flora_issue":p.flora_issue,"bindings":bindings,"terrain":s.terrain.as_ref().map(|g|g.size),
         "surface":terrain::Landscape::read(&p.sites[&src.name],src,level).summary(),
         "nav_faces":s.faces.len(),"matches":total,"objects":rows}),
     )
@@ -378,7 +378,7 @@ fn run(cli: Cli) -> Result<Value> {
     if let Command::Locate { image } = &cli.cmd {
         return preview::locate(image);
     }
-    let p = Project::open(&cli.module)?;
+    let p = Project::open(&cli.module, cli.game.as_deref())?;
     match cli.cmd {
         Command::Create { scene, from, apply } => {
             store::create(&p, &scene, from.as_deref(), apply.as_deref())

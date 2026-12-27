@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 临时 MOD 和独立工作目录
- * [OUTPUT]: 重复启动唤醒、工作簿、地形生成、植被、跨文件撤销、空间编辑及版本冲突回归
+ * [OUTPUT]: 重复启动唤醒、工作簿、地形生成、植被表优先级与手工变体、跨文件撤销、空间编辑及版本冲突回归
  * [POS]: CLI 跨进程测试
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -536,4 +536,67 @@ fn nature_uses_final_ground_and_independent_seeds() {
     assert_ne!(n["batches"], c["alternate"]["nature"]["batches"]);
     assert_eq!(d["alternate"]["nature"]["summary"]["total"], 0);
     assert_eq!(f.bytes(), before);
+}
+
+// ---- 同一个手工对象，从场景查询到草稿预览都应使用同一张植被表 ----
+#[test]
+fn placed_flora_uses_one_table_for_inspect_and_drafts() {
+    let f = Fixture::new();
+    let dir = f.0.path();
+    let mut bytes = f.bytes();
+    let mut tree = vec![];
+    record(&mut tree, 4, "pine", 1);
+    bytes[8..12].copy_from_slice(&4u32.to_le_bytes());
+    bytes.splice(12..12, tree);
+    fs::write(f.scene(), &bytes).unwrap();
+    for path in ["Data", "base/Data", "base/CommonRes"] {
+        fs::create_dir_all(dir.join(path)).unwrap();
+    }
+    let local = dir.join("Data/flora_kinds.txt");
+    let base = dir.join("base/Data/flora_kinds.txt");
+    fs::write(&base, "1\npine 0 2\n pine_a 0\n pine_b 0\n").unwrap();
+    let inspect = || {
+        f.invoke(
+            &["--game", "base", "inspect", "scn_test", "--kind", "flora"],
+            true,
+        )
+    };
+    assert_eq!(inspect()["flora_source"], "mod");
+    fs::write(&local, "1\npine 0 2\n local_a 0\n local_b 0\n").unwrap();
+    let info = inspect();
+    assert_eq!(info["flora_source"], "mod/Data");
+    assert_eq!(info["objects"][0]["definition"]["meshes"][1], "local_b");
+    fs::write(&local, "1\npine 0 2\n local_a 0\n").unwrap();
+    let bad = inspect();
+    assert!(
+        bad["flora_issue"]
+            .as_str()
+            .unwrap()
+            .contains("植被变体数量不符")
+    );
+    assert_eq!(bad["objects"][0]["binding"], "missing");
+    fs::remove_file(local).unwrap();
+    fs::remove_file(dir.join("flora_kinds.txt")).unwrap();
+    let info = inspect();
+    assert_eq!(info["flora_source"], "game/Data");
+    assert_eq!(info["objects"][0]["binding"], "exact");
+    let tab = f.invoke(&["--game", "base", "draft", "new", "scn_test"], true);
+    let id = tab["id"].as_str().unwrap();
+    let draft = f.invoke(&["draft", "inspect", id, "--kind", "flora"], true);
+    assert_eq!(draft["flora_source"], info["flora_source"]);
+    assert_eq!(
+        draft["objects"][0]["definition"],
+        info["objects"][0]["definition"]
+    );
+    f.invoke(&["draft", "render", id, "--out", "flora.html"], true);
+    let html = fs::read_to_string(dir.join("flora.html")).unwrap();
+    let (_, payload) = html
+        .split_once(r#"id="payload" type="application/json">"#)
+        .unwrap();
+    let data: Value = serde_json::from_str(payload.split_once("</script>").unwrap().0).unwrap();
+    assert_eq!(data["original"][0]["mesh"], "pine_b");
+    assert_eq!(data["floraSource"], "game/Data");
+    fs::write(&base, "1\npine 0 2\n pine_a 0\n pine_c 0\n").unwrap();
+    assert_ne!(inspect()["revision"], info["revision"]);
+    assert_eq!(f.bytes(), bytes);
 }

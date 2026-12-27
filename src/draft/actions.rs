@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 标签 ID、期望版本、目标 MOD、布置请求
+ * [INPUT]: 标签 ID、期望版本、目标 MOD 与标签记录的本体目录、布置请求
  * [OUTPUT]: 包含地形码的草稿最终快照、并发安全的草稿命令及应用校验
  * [POS]: 只在用户确认指定预览后走 store 事务
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -106,7 +106,7 @@ impl Tab {
         Ok(())
     }
     pub fn load(&self) -> Result<(Project, Snapshot)> {
-        let p = Project::open(&self.module)?;
+        let p = Project::open(&self.module, self.game.as_deref())?;
         let s = p.load(&self.scene)?;
         Ok((p, s))
     }

@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 新旧备份目录、只读快照、目标地形码及字节、可选的计划令牌
+ * [INPUT]: 新旧备份目录、含有效植被表版本的只读快照、目标地形码及字节、可选的计划令牌
  * [OUTPUT]: 跨平台锁文件句柄、创建与克隆、差异摘要或原子替换后的状态与备份路径
  * [POS]: 唯一 SCO 和 scenes.txt 地形码写入口，撤销也需预览和确认
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -143,7 +143,7 @@ fn stage(path: &Path, data: &[u8]) -> Result<NamedTempFile> {
     Ok(file)
 }
 fn fresh(p: &Project, s: &Snapshot) -> Result<()> {
-    let now = Project::open(&p.root)?.load(&s.name)?;
+    let now = p.reopen()?.load(&s.name)?;
     ensure!(
         now.path == s.path && now.revision == s.revision,
         "写入前文件或定义已改变，取消"
@@ -242,7 +242,7 @@ pub fn create(p: &Project, name: &str, from: Option<&str>, apply: Option<&str>) 
     if let Some(key) = apply {
         ensure!(key == token, "创建令牌不匹配");
         let _guard = lock(p)?;
-        let fresh = Project::open(&p.root)?;
+        let fresh = p.reopen()?;
         ensure!(
             fresh.digest == p.digest && fresh.sites.get(name).is_none_or(|s| s.path.is_none()),
             "场景表或目标已改变"
@@ -307,7 +307,7 @@ fn transaction(
         let backup = commit(p, s, data, key, undo)?;
         result["backup"] = json!(backup);
         result["applied"] = json!(true);
-        result["revision"] = json!(Project::open(&p.root)?.load(&s.name)?.revision);
+        result["revision"] = json!(p.reopen()?.load(&s.name)?.revision);
     }
     Ok(result)
 }

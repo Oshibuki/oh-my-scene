@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 生成参数、可选地形码或场景与标签
+ * [INPUT]: 生成参数、本体目录、可选地形码或场景与标签
  * [OUTPUT]: 只读地形、估算植被、可保存请求和独立预览
  * [POS]: 连接 CLI、场景地表及离线导出
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -66,10 +66,10 @@ pub fn run(cli: &Cli, q: &Query) -> Result<Value> {
         )
     } else {
         let mut p = if q.scene.is_some() || cli.module.join("module.ini").try_exists()? {
-            Project::open(&cli.module)?
+            Project::open(&cli.module, cli.game.as_deref())?
         } else {
             ensure!(cli.module == std::path::Path::new("."), "找不到 MOD");
-            Project::default()
+            Project::standalone(cli.game.as_deref())?
         };
         let s = match &q.scene {
             Some(name) => p.load(name)?,
@@ -164,7 +164,7 @@ pub fn run(cli: &Cli, q: &Query) -> Result<Value> {
         result["nature"] = preview["nature"].clone();
         result["preview"] = preview;
     } else {
-        result["nature"] = Nature::sample(land, &p, game.as_deref()).summary;
+        result["nature"] = Nature::sample(land, &p).summary;
     }
     Ok(result)
 }

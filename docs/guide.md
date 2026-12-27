@@ -6,7 +6,7 @@
 
 ## 下载与安装
 
-[0.1.3 预览版](https://openbrfstudio.okethan.com/oh-my-scene/#download) · [SHA-256 校验值](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
+[0.1.4 预览版](https://openbrfstudio.okethan.com/oh-my-scene/#download) · [SHA-256 校验值](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
 
 - **Windows x64**　解压后双击 `oh-my-scene.exe`。需要 WebView2。旧版若报 `lock acquisition failed due to I/O error`，请把新版解压到新目录再启动。保留原有草稿和锁文件即可。
 - **macOS Apple 芯片**　解压后将 `oh-my-scene.app` 移到「应用程序」。已在 Apple 芯片 Mac 验证，使用本地签名，未经 Apple 公证。

@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 战团 SCO 二进制及旧版只含入口的无头记录
- * [OUTPUT]: 对象、寻路网格、地表高差与笔刷、原始涂层、边、标记和尾段位置和三角面采样
+ * [OUTPUT]: 对象、寻路网格、地表高差与笔刷、原始涂层、可选 BRUS 尾块、段位置与三角面采样
  * [POS]: 保留未编辑字节的读取层
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -36,6 +36,7 @@ pub struct Scene {
 }
 pub struct Edits {
     pub size: [usize; 2],
+    pub brus: Vec<u8>,
     pub raw: Vec<(i32, String, Vec<u8>)>,
     pub elevation: Vec<f32>,
     pub layers: Vec<(String, Vec<u8>)>,
@@ -213,20 +214,34 @@ impl<'a> Reader<'a> {
     fn terrain(&mut self) -> Result<Edits> {
         ensure!(self.int()? == 0xff4ad1a6, "未知地表标记");
         let size = self.int()? as usize;
-        ensure!(size == self.rest(), "地表段大小不符");
-        let layers = self.count(256)?;
-        let size = [self.count(1024)?, self.count(1024)?];
+        ensure!(size <= self.rest(), "地表段大小不符");
+        let mut body = Reader(Cursor::new(self.take(size)?));
+        let layers = body.count(256)?;
+        let size = [body.count(1024)?, body.count(1024)?];
         let mut edits = Edits {
             size,
+            brus: self.brus()?,
             raw: vec![],
             elevation: Vec::new(),
             layers: Vec::new(),
         };
         for _ in 0..layers {
-            self.layer(&mut edits, size[0] * size[1])?;
+            body.layer(&mut edits, size[0] * size[1])?;
         }
-        ensure!(self.rest() == 0, "地表尾段未识别");
+        ensure!(body.rest() == 0, "地表段大小不符");
         Ok(edits)
+    }
+    // ---- 仅接收已知的 20 字节 BRUS 尾块，前三个字段原样保留 ----
+    fn brus(&mut self) -> Result<Vec<u8>> {
+        let bytes = self.take(self.rest())?;
+        ensure!(
+            bytes.is_empty()
+                || (bytes.len() == 20
+                    && &bytes[12..16] == b"BRUS"
+                    && bytes[16..] == 20u32.to_le_bytes()),
+            "地表尾段未识别"
+        );
+        Ok(bytes.to_vec())
     }
 }
 impl Object {

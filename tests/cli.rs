@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 独立临时 MOD、合成 SCO 与双层 BRF 及实际可执行文件
- * [OUTPUT]: 草稿、网格、场景读写、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
+ * [OUTPUT]: 草稿、网格、场景读写、BRUS 尾块保留、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
  * [POS]: 隔离测试，不触碰游戏目录
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -355,6 +355,47 @@ fn close(value: &Value, expected: f64) {
         "{value} != {expected}"
     );
 }
+// ---- 地表长度只覆盖图层，BRUS 在段外独立计长 ----
+const BRUS: &[u8; 20] = b"\x01\0\0\0\0\0\0\0\0\0@@BRUS\x14\0\0\0";
+
+#[test]
+fn brus_survives_terrain_rewrite() {
+    let f = Fixture::new();
+    f.terrain(-1.);
+    let mut bytes = f.bytes();
+    bytes.extend(BRUS);
+    fs::write(f.scene(), bytes).unwrap();
+    let height = || f.invoke(&["probe", "scn_test", "40", "40"], true)["ground_z"].clone();
+    close(&height(), -1.);
+    f.apply(&f.request(json!([
+        {"op":"terrain.raise","center":[40,40],"radius":3,"delta":2}
+    ])));
+    close(&height(), 1.);
+    assert!(f.bytes().ends_with(BRUS));
+}
+
+#[test]
+fn rejects_malformed_terrain_and_trailers() {
+    let f = Fixture::new();
+    let base = f.bytes();
+    let mut bad_tag = *BRUS;
+    bad_tag[12] = b'X';
+    let mut bad_size = *BRUS;
+    bad_size[16] = 19;
+    for trailer in [&BRUS[..19], &bad_tag, &bad_size, b"?"] {
+        fs::write(f.scene(), [base.as_slice(), trailer].concat()).unwrap();
+        f.invoke(&["inspect", "scn_test"], false);
+    }
+    for size in [11u32, 13, 32] {
+        let mut bytes = base.clone();
+        let offset = base.len() - 16;
+        bytes[offset..offset + 4].copy_from_slice(&size.to_le_bytes());
+        bytes.extend(BRUS);
+        fs::write(f.scene(), bytes).unwrap();
+        f.invoke(&["inspect", "scn_test"], false);
+    }
+}
+
 #[test]
 fn landscape_probe_batches_and_disambiguates_levels() {
     let f = Fixture::new();

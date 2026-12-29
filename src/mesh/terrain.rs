@@ -1,6 +1,6 @@
 /*
- * [INPUT]: 生成操作后的固定地形、原始分层和点或折线画笔
- * [OUTPUT]: 可回读的高差和材质增量、命中点数
+ * [INPUT]: 生成操作后的固定地形、原始分层、可选 BRUS 尾块和点或折线画笔
+ * [OUTPUT]: 可回读的高差和材质增量、命中点数，段外尾块原样保留
  * [POS]: 仅重新编码受影响的图层
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -237,6 +237,9 @@ pub fn apply(world: &World, ops: &[Value], report: &mut Vec<Value>) -> Result<Ve
     }
     for (_, _, layer) in raw {
         out.extend(layer);
+    }
+    if let Some(edits) = &s.terrain {
+        out.extend_from_slice(&edits.brus);
     }
     Ok(out)
 }

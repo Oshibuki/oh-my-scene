@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 工作簿目录的桌面实例锁、CLI 私有管道或用户选择的 MOD 和本体目录、共用的场景快照与 Tauri 2
- * [OUTPUT]: 启动时只读检查版本、本机应用窗口、场景检索、工作簿预览、确认应用地形码或 SCO、通用 Agent 提示词、当前窗口摘要与 PNG 文件
+ * [OUTPUT]: 单句地形预览、启动时只读检查版本、本机应用窗口、场景检索、工作簿预览、确认应用地形码或 SCO、通用 Agent 提示词、当前窗口摘要与 PNG 文件
  * [POS]: 单窗口桌面，只有已展示的草稿可经本机确认进入事务
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -211,6 +211,15 @@ async fn background<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 's
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| format!("{e:#}"))
+}
+#[tauri::command]
+async fn generate_map(state: State<'_, Session>, prompt: String) -> Reply<Response> {
+    let game = get(&state.game)?;
+    background(move || {
+        let data = crate::terrain::environment::from_prompt(&prompt, game.as_deref())?;
+        Ok(Response::new(serde_json::to_vec(&data)?))
+    })
+    .await
 }
 #[tauri::command]
 async fn load_tab(state: State<'_, Session>, id: String, version: u64) -> Reply<Response> {
@@ -444,6 +453,7 @@ fn launch(
         })
         .invoke_handler(tauri::generate_handler![
             initial_data,
+            generate_map,
             agent_info,
             visible_scene,
             library,

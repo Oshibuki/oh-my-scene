@@ -13,3 +13,7 @@
 *.[sS][cC][oO]
 .oh-my-scene/
 .scene-agent/
+
+# Local agent state and handoff notes
+/.workbuddy/
+/HANDOFF.md

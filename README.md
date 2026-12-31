@@ -49,6 +49,8 @@
 3. **检查草稿**　在同一视角切换「原场景」和「草稿」，或点「漫游」走一圈。要挪动某个摊位，点中它，点「截图」，把原始 PNG 发给 Agent。它能从图里读出选点。
 4. **应用修改**　点「应用草稿」，核对目标和版本后确认。程序会备份并保存改动。物件和笔刷写入 SCO，生成地形会更新 `scenes.txt` 中的地形码。实际通行和脚本行为还需进游戏验证。
 
+不想先打开 MOD？启动页支持[一句话生成地形](docs/guide.md#一句话生成地形)，例如「有河流的雪山」。本机生成后先预览，无需配置模型服务。
+
 ## 可以让 Agent 做什么
 
 | 任务 | 可以直接这样说 |
@@ -70,6 +72,8 @@
 | Windows | [x64 ZIP](https://openbrfstudio.okethan.com/downloads/oh-my-scene/oh-my-scene-windows-x64.zip) | 解压后打开 `oh-my-scene.exe`，需要 WebView2。 |
 | macOS | [Apple 芯片 ZIP](https://openbrfstudio.okethan.com/downloads/oh-my-scene/oh-my-scene-macos-arm64.zip) | 将应用移到「应用程序」。本地签名，未经 Apple 公证。 |
 
+Linux 可[从源码构建并安装到当前用户目录](docs/guide.md#linux-用户级安装)，安装后支持桌面菜单和命令行启动。
+
 桌面界面为简体中文，预览需要 WebGL 2。安装包不含游戏和 MOD 资源。树木缺失时，请先关联战团本体目录，再查看「场景信息」里的资源提示。[校验下载文件](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
 
 启动时自动检查新版。Agent 会先说明版本和变化，等你同意、保存并退出后再更新。安装时保留旧版备份。[更新说明](docs/guide.md#更新应用)
@@ -86,6 +90,12 @@ oh-my-scene list bridge
 
 前两条命令返回当前窗口和全部草稿标签，第三条按关键词查找场景。多个 Agent 同时工作时，各自按草稿 ID 保存，避免跟着窗口焦点切换目标。
 
+布置带脚本的道具时，可在 `place` 中用 `prop_vars` 指定 VarNo 和 VarNo2。参数含义由目标 MOD 决定，详见 [Agent 说明](agent/SKILL.md)。
+
+给 Native 多人地图添加传送地板、攻城器械或复活船，可参照 [NeoGK 场景实例](docs/gk-scene-notes.md)。查弹药、破坏联动、掉落物和马匹编号，见 [NeoGK 道具参数表](docs/gk-prop-reference.md)。
+
+要让攻方攻下城门后在前线复活，参见 [给 NeoGK 攻城图布置推进检查点](docs/gk-siege-checkpoints.md)。文中用米那斯提力斯说明双方入口编号，附单级草稿示例。
+
 [Agent 完整用法](agent/SKILL.md) · [命令示例](docs/guide.md#在-mod-根目录试用) · [从源码构建](docs/guide.md#构建与安装) · [协作与测试](AGENTS.md)
 
-**反馈问题**　请在 [GitHub Issues](https://github.com/zhangzhao-gg/oh-my-scene/issues) 附上系统、应用版本、复现步骤和截图，或联系 QQ 1730239726。请先遮住个人路径，无需上传整个 MOD。
+**反馈问题**　请在 [GitHub Issues](https://github.com/Oshibuki/oh-my-scene/issues) 附上系统、应用版本、复现步骤和截图，或联系 QQ 1730239726。请先遮住个人路径，无需上传整个 MOD。

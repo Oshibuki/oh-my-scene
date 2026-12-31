@@ -1,7 +1,10 @@
 # docs/
 > L2 | 父级 [目录说明](../AGENTS.md)
 
-- [guide.md](guide.md) 下载安装、场景验收、并行保存测试、草稿、源码构建、查询示例、地形生成、植被估算与安全写入边界。
+- [guide.md](guide.md) 下载安装、场景验收、并行保存测试、草稿、源码构建与 Linux 安装、一句话生成地形、查询示例、地形生成、植被估算、NeoGK 入口与安全写入边界。
+- [gk-scene-notes.md](gk-scene-notes.md) Native 多人地图接入 NeoGK 的道具映射、机关参数、攻城配方和实图索引。
+- [gk-prop-reference.md](gk-prop-reference.md) 《GK 编辑手册》的弹药、活动点、互动特效、破坏联动分组、物品与马匹编号表。
+- [gk-siege-checkpoints.md](gk-siege-checkpoints.md) Agent 为 NeoGK 攻城图布置检查点、分配双方复活入口、复读草稿和联机验收。
 - [README.en.md](README.en.md) 对应中文首页的英文快速上手、示例与下载信息。
 - [badges/](badges/AGENTS.md) 两种语言共用的版本、桌面平台、Agent 接口与技术栈徽章。
 - [images/](images/AGENTS.md) 同机位案例和实际工作簿的查看器截图。
@@ -23,5 +26,9 @@
 2026-12-27 同步 0.1.4 预览版标识。
 
 2026-12-29 同步 0.1.5 预览版标识。
+
+2026-12-30 手册新增 Linux 构建依赖、用户级安装、桌面快捷方式与一句话生成地形，源码地址指向 Oshibuki 仓库；新增 NeoGK 场景实例、道具参数表和攻城检查点指南。
+
+2026-12-31 同步英文首页的 Linux 安装、一句话地形和 NeoGK 文档入口，反馈链接指向 Oshibuki 仓库。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

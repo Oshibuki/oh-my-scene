@@ -10,6 +10,7 @@
 
 - **Windows x64**　解压后双击 `oh-my-scene.exe`。需要 WebView2。旧版若报 `lock acquisition failed due to I/O error`，请把新版解压到新目录再启动。保留原有草稿和锁文件即可。
 - **macOS Apple 芯片**　解压后将 `oh-my-scene.app` 移到「应用程序」。已在 Apple 芯片 Mac 验证，使用本地签名，未经 Apple 公证。
+- **Linux**　可按 [Linux 用户级安装](#linux-用户级安装)从源码构建并安装到当前用户目录，支持桌面菜单和桌面快捷方式。
 
 0.1.5 支持读取带 20 字节 `BRUS` 尾块的 SCO。旧版如报「地表段大小不符」，可用新版重新打开原文件。地形编辑会原样保留该尾块。
 
@@ -57,7 +58,7 @@ Apple M4，oh-my-scene 0.1.0。三个命令行进程同时执行 `draft save`，
 准备 Rust、Node.js、npm 和当前平台的 Tauri 2 桌面构建环境。
 
 ```sh
-git clone https://github.com/zhangzhao-gg/oh-my-scene.git
+git clone https://github.com/Oshibuki/oh-my-scene.git
 cd oh-my-scene
 ```
 
@@ -78,6 +79,23 @@ npm start
 桌面窗口与 PNG 导出需要 WebGL 2。构建命令行版也要先运行 `npm ci`。查看器和 Agent 说明已打包到程序中，运行时无需 Node.js。开发检查见[协作规范](../AGENTS.md)。
 
 将可执行文件放入 PATH，或使用 macOS 应用内的 `Contents/MacOS/oh-my-scene`。运行 `oh-my-scene skill` 获取内嵌说明，也可以把 [SKILL.md](../agent/SKILL.md) 放进 Agent 的 oh-my-scene 技能目录。
+
+### Linux 用户级安装
+
+Deepin、Debian 和 Ubuntu 构建桌面版需要 GTK 3、WebKitGTK 4.1 及系统编译工具。以使用 apt 的系统为例，先安装构建依赖，并准备当前稳定版 Rust 和 Node.js：
+
+```sh
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev librsvg2-dev patchelf
+npm ci
+npm run build
+bash tools/install-linux.sh
+```
+
+安装脚本无需 sudo。它把程序安装到 `~/.local/bin/oh-my-scene`，桌面菜单写入 `${XDG_DATA_HOME:-~/.local/share}/applications/studio.openbrf.oh-my-scene.desktop`，图标写入同一数据目录的 `icons/hicolor/512x512/apps/`。可从应用菜单启动，也可运行 `~/.local/bin/oh-my-scene`；命令行使用 `oh-my-scene --version` 前，请确保 `~/.local/bin` 已加入 PATH。运行时仍需要 GTK 3、WebKitGTK 4.1 和支持 WebGL 2 的图形驱动。
+
+使用 `bash tools/install-linux.sh --desktop` 同时添加桌面快捷方式。脚本读取系统配置的桌面目录，桌面被禁用时会提示错误。
+
+使用 `--prefix /path/to/prefix` 可更改可执行文件的安装前缀，`--binary /path/to/oh-my-scene` 可指定已构建的程序。再次运行安装脚本即可替换程序和菜单，不会修改工作簿或游戏数据。源码构建版本的更新请重新构建并运行安装脚本。
 
 ### 从旧版继续工作
 
@@ -157,6 +175,27 @@ oh-my-scene terrain --tab ID --set '{"vegetation":0,"disable_grass":true}'
 手工对象与自然层依次查找 MOD 的 Data、MOD 根目录、本体 Data 中的 `flora_kinds.txt`，共用第一张非空表。用 `inspect SCENE --kind flora` 查看来源 `flora_source`、解析问题 `flora_issue` 和对象定义。缺表时请关联正确的本体目录。若旧草稿提示定义有变，请核对植被名称和变体，重新预览后再应用。
 
 自然层按地貌、种类、密度和种子采样，排除水下、陡坡、道路和裸土。模型来自 BRF，缺失或超出渲染预算时显示简化轮廓。草、灌木、树、岩石可单独隐藏。数量和位置为限量估算，未复刻游戏运行时的全部规则，不参与碰撞、寻路和对象编号，也不会写成手工植被。最后请进游戏核对。
+
+## 一句话生成地形
+
+在启动页的输入框描述地形，点击「生成预览」。例如「有河流的雪山」「开阔的草原」或「起伏的沙漠」。生成结果显示识别出的参数，可复制地形码。返回选择页可以修改描述并重新生成。
+
+此功能在本机把支持的描述转换为地形参数，无需 API Key。同一句描述生成相同地形。支持雪地、沙漠、森林、草原、平原，以及山地、丘陵、平坦、河流、无河流、茂密、稀疏、无植被等描述。小型、中型、大型分别为 160、320、640 米见方，默认中型；暂不支持数字尺寸。
+
+它生成地貌和河流；建筑、道路与城镇需要另外布置。未关联游戏资源时，预览使用基础地表颜色，不能据此验收游戏中的贴图和植被。
+
+生成预览不会自动保存草稿或写入 MOD。需要保存预览时，可使用命令行导出新的 HTML 或 PNG 文件：
+
+```sh
+oh-my-scene terrain --prompt "有河流的雪山" --out snow-preview.html
+oh-my-scene terrain --prompt "起伏的沙漠" --out desert-preview.png
+```
+
+PNG 导出需要桌面图形环境。地形码应用到已有场景前，应通过草稿预览并确认写入；已有 SCO 的网格尺寸限制仍然适用。
+
+## NeoGK 多人地图
+
+首次制图可跟着[场景实例](gk-scene-notes.md)试摆一组传送地板。配置机关时，查[道具参数表](gk-prop-reference.md)中的两列编号。攻城模式下双方的复活入口分配见[推进检查点指南](gk-siege-checkpoints.md)。
 
 ## 写入边界
 

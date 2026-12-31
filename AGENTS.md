@@ -6,7 +6,7 @@
 
 - [.github/](.github/AGENTS.md) Windows 原生构建与发布前版本校验。
 
-- [docs/](docs/AGENTS.md) 中英文首页、版本徽章、实景对比图、桌面截图与使用手册。
+- [docs/](docs/AGENTS.md) 中英文首页、版本徽章、实景对比图、桌面截图、使用手册与 NeoGK 制图指南。
 - [src/](src/AGENTS.md) 解析场景、读取资源、生成地形和估算植被，提供 CLI、草稿、寻路、预览、备份与撤销。
 - [viewer/](viewer/AGENTS.md) 桌面窗口与离线 HTML 共用的视口。只有桌面端可以确认应用草稿。
 - [agent/](agent/AGENTS.md) 命令行与两个复制入口内嵌的唯一 Agent 说明。
@@ -17,7 +17,7 @@
 - `package.json`、`package-lock.json` 固定前端工具、Three.js 和本地打包命令。
 - `tauri.conf.json` 定义应用标识、窗口、离线策略和各平台打包参数，在首次打包前生成桌面资源。
 - `README.md` 通过桥梁改造案例介绍试用下载、并行草稿和 Agent 调用。
-- `.gitignore` 排除游戏资产、本地状态、依赖与构建产物。
+- `.gitignore` 排除游戏资产、本地状态、代理工作区笔记、依赖与构建产物。
 
 ## 协作与数据边界
 
@@ -37,6 +37,14 @@ npm run build
 ```
 
 ## 变更记录
+
+2026-12-31 整理中英文首页、手册与模块说明，源码地址和反馈链接指向 Oshibuki 仓库，忽略本地代理状态与个人交接笔记。
+
+2026-12-30 新增 NeoGK 场景实例、道具参数表与攻城检查点指南；place 支持道具 VarNo 与 VarNo2；tools 新增君士坦丁堡概念地图与 Native 素材对照预览。
+
+2026-12-30 新增本机一句话地形预览和 terrain --prompt，复用地形码与三维查看器，不自动写入 MOD；Linux 安装器支持 --desktop 桌面快捷方式。
+
+2026-12-30 新增 tools/install-linux.sh，安装 Linux 构建到用户目录并注册桌面菜单，手册补齐构建依赖与安装步骤。隐藏窗口导出 PNG 时回退到完整视口尺寸并初始化相机，修复 Linux 截图只有天空的问题。
 
 2026-12-29 0.1.5 修复带 20 字节 BRUS 尾块的 SCO 加载失败，重写地表时原样保留尾块。
 

@@ -99,7 +99,7 @@ pub(crate) struct Project {
     pub textures: Textures,
 }
 
-fn directives(ini: &str) -> impl Iterator<Item = (bool, &str)> {
+pub(super) fn directives(ini: &str) -> impl Iterator<Item = (bool, &str)> {
     ini.trim_start_matches('\u{feff}').lines().filter_map(|s| {
         let (kind, value) = s.split('#').next()?.split_once('=')?;
         let is_mod = match kind.trim() {

@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 用户指定 MOD、本体目录、编译表及 SceneObj
- * [OUTPUT]: 手工与自然植被共用的定义、来源与标记、场景地名、地形码与声明水位、模型匹配状态和内容版本
+ * [OUTPUT]: 道具、物品与植被定义、来源与标记、场景地名、地形码与声明水位、模型匹配状态和内容版本
  * [POS]: 受限文件读取及名称解析
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -300,6 +300,23 @@ impl Project {
             root,
             ..Self::default()
         };
+        let item_table = p.root.join("item_kinds1.txt");
+        if item_table.try_exists()? {
+            regular(&item_table)?;
+        }
+        p.defs.extend(
+            crate::assets::item_definitions(&p.root)
+                .into_iter()
+                .map(|item| Def {
+                    kind: "item",
+                    flags: 0,
+                    name: item.name,
+                    index: item.index,
+                    meshes: vec![item.mesh],
+                    collision: "0".into(),
+                    hidden: false,
+                }),
+        );
         let flora = p.load_flora()?;
         p.digest = hash(&[txt.as_bytes(), props.as_bytes(), flora.as_bytes()]);
         Ok(p)

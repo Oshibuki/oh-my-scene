@@ -1,6 +1,6 @@
 /*
  * [INPUT]: assets 只读资源索引、BRF 物理面、球和胶囊以及 SCO 变换
- * [OUTPUT]: 静态碰撞体缓存、世界空间碰撞测试和行走面采样
+ * [OUTPUT]: 静态碰撞体缓存、世界空间碰撞测试、多层行走面与检测预算
  * [POS]: 碰撞面按精确三角形检测，圆体使用保守包围盒
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -45,6 +45,18 @@ pub struct Solid {
     boxes: Vec<Shape>,
 }
 impl Solid {
+    pub fn near_support(&self, [x, y, z]: Vec3, range: f32) -> bool {
+        self.bounds
+            .intersects(&Shape::corridor([x, y, z - range], 0.01, 2. * range))
+    }
+    pub fn cost(&self) -> usize {
+        self.triangles.len() + self.boxes.len()
+    }
+    pub fn supports(&self, x: f32, y: f32) -> impl Iterator<Item = (f32, f32)> + '_ {
+        self.triangles
+            .iter()
+            .filter_map(move |&[a, b, c]| height(x, y, a, b, c).map(|z| (z, slope([a, b, c]))))
+    }
     pub fn new(body: &crate::assets::Body, o: &Object) -> Option<Self> {
         let basis = axes(o);
         let at = |v| point(o.position, basis, v);

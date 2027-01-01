@@ -6,11 +6,14 @@
 - `install-linux.sh` 安装已有 Linux 构建到用户目录，注册桌面菜单和 512px 图标，支持独立前缀、XDG 数据目录与 `--desktop` 桌面快捷方式。
 - `generate-constantinople.mjs` 使用项目内 Three.js 程序化生成约 1150 年君士坦丁堡城市示意，输出独立 HTML、桌面快照与地标坐标，不写入 MOD。
 - `render-constantinople-warband.mjs` 读取 Rust 查看器导出的本机 Native 素材快照，替换城市住宅、城墙、塔楼、树木和船，保留地标轮廓并使用游戏贴图，独立输出预览与素材映射，不解析 BRF/DDS 或写入游戏。
+- `verify-scene-package.py` 以 Python 3 标准库只读校验解压包清单、摘要、声明依赖、完整场景记录与道具表保序基线，不安装或解析 BRF/DDS。
 
 2026-12-30 新增 Linux 用户级安装脚本，无需管理员权限，支持自定义前缀、XDG 数据目录和 `--desktop` 桌面快捷方式。
 
 2026-12-30 新增君士坦丁堡概念地图生成器与 Native 素材对照预览。概念示意不作为考古复原或成品关卡；素材快照由 Rust 查看器导出，默认输出 `.local/constantinople-warband`，HTML 模板用替换回调原样嵌入脚本。素材与预览均不入库。
 
 2026-12-25 采用本仓库的 npm 锁文件，所有路径以项目根目录为基准。
+
+2027-01-01 地图交付前核对包清单及目标 MOD 兼容基线，失败与输入不完整分别返回非零状态。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

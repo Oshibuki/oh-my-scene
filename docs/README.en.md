@@ -90,9 +90,11 @@ oh-my-scene list bridge
 
 The first two commands report the active window and all draft tabs. The third searches scene names. When several agents work in parallel, each should save by draft ID so that switching tabs never redirects an edit.
 
-To set script parameters on a prop, add `prop_vars` with `VarNo` and `VarNo2` to `place`. The target mod defines their meaning; see the [agent instructions](../agent/SKILL.md).
+To set script parameters on a prop or item, add `prop_vars` with `VarNo` and `VarNo2` to `place`. Set `kind=item` for items. The target mod defines their meaning; see the [agent instructions](../agent/SKILL.md).
 
 For NeoGK multiplayer maps, the [NeoGK scene examples](gk-scene-notes.md), [prop parameter reference](gk-prop-reference.md) and [siege checkpoint guide](gk-siege-checkpoints.md) cover teleport floors, siege engines, supply, respawn boats and attacker/defender entry allocation (Chinese).
+
+For a complete map, follow the [production and verification workflow](map-production.md) (Chinese). The source build adds draft route checks, evidence freshness comparison, and explicit building constraints. Test a small playable section in the engine before expanding the map. Keep static reports, deployment records, and in-game results separate, and verify package dependencies before delivery.
 
 [Agent instructions](../agent/SKILL.md) · [CLI examples](guide.md#在-mod-根目录试用) · [Build from source](guide.md#构建与安装) · [Contributing and testing](../AGENTS.md) (Chinese)
 

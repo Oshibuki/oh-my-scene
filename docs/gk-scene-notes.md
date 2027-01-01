@@ -47,7 +47,7 @@ oh-my-scene --module "$GK" inspect scn_multi_scene_14 --query bucket_a
 oh-my-scene --module "$GK" inspect scn_multi_castle_1 --query zz_active_point
 ```
 
-本仓库的 [place 操作](../src/edit.rs) 用 `"prop_vars":[8,22]` 给新道具传两列参数，第二列上限 127。仅适用于 prop，`line` 没有该字段。旧版程序可能不同。以下是草稿中的两个操作示例，坐标仅供说明，需按地面高度、朝向、净空和未占用频道调整。
+本仓库的 [place 操作](../src/edit.rs) 用 `"prop_vars":[8,22]` 给新道具传两列参数，第二列上限 127。适用于 prop 与 item，`line` 没有该字段。旧版程序可能不同。以下是草稿中的两个操作示例，坐标仅供说明，需按地面高度、朝向、净空和未占用频道调整。
 
 ```json
 [
@@ -91,7 +91,7 @@ oh-my-scene --module "$GK" inspect scn_multi_castle_1 --query zz_active_point
 
 - 投石机和热气球共用 A=2 的活动点补给。`spr_stone_ball` 设 A=1 可选加火。
 - 发射器的弩和活动点必须同 B，其余零件可用 0。0 至 49 每十个值依次对应单发石、箭、弩矢、飞镖、枪弹，50 至 99 为同序连射。100 至 109 为连射火箭，110 至 119 为连射火弩矢，120 至 127 为连射标枪。矿场 507 和 509 均为 `[6,60]`。
-- 手册写作 `spr_spr_weapon_rack` 和 `spr_counter_tabern`，本包定义及实图使用表中名称。`itm_sniper_crossbow` 是 item，当前工具的道具参数接口无法直接配置它。需要在游戏编辑器中补齐并复读，避免只放活动点就判定器械可用。
+- 手册写作 `spr_spr_weapon_rack` 和 `spr_counter_tabern`，本包定义及实图使用表中名称。`itm_sniper_crossbow` 是 item，使用 place kind=item 放置，并与活动点设置相同的 [6,B]。例如标枪连射两处均用 [6,120]。仍需配足表中零件并进游戏验证组装，不能只放活动点。
 
 ## 破坏、补给和船只
 
@@ -118,6 +118,8 @@ oh-my-scene --module "$GK" inspect scn_multi_castle_1 --query zz_active_point
 鱼群、云雾、彩色火焰和回合结束钟声见[互动与特效](gk-prop-reference.md#互动与特效)。大量云雾、大火和战场烟雾（`spr_battle_field_smoke`）会增加渲染负担。控制火把（`spr_torch`）和灯（`spr_lamp_b`）的数量，检查原版客户端是否缺声。
 
 ## 实图验收
+
+完整制作顺序和版本记录见[制作、验证与交付地图](map-production.md)。先在引擎样板中验证拟采用的自定义资源、门楼与器械，再复制到全图。船只应分别记录摆放、脚本初始化、沉没或重生后的高度与登船通路。
 
 1. 记录原图版本、入口、地形码、水位和已有机关频道。保留原图及其无机关通路。用独立副本做草稿，预览并获得明确确认后才写入指定副本。
 2. 复读对象，逐项核对名称、编号、两列参数、数量、缩放和朝向。隐藏屏障也要查。预览只能检查静态布置，机关行为留给联机测试。

@@ -14,6 +14,7 @@
 - [layout/](layout/AGENTS.md) 查询模型表面、解析摆放位置，检查布局、入口净空和通行风险。
 - `edit.rs` 先生成草稿地形，将三轴旋转、地面法线对齐、通道、点、阵列、移动和道具 VarNo/VarNo2 编排为记录变更，验证支撑关系，保留请求操作来源和原编号映射并复读校验。
 - `store.rs` 空场景创建、克隆、版本指纹、加锁、SCO 及地形码备份、逐文件替换和受控撤销。
+- `verification.rs` 校验规范和对象约束，汇总完整路线的静态结果，绑定草稿、最终内容和资源字节指纹，并显式核对旧报告是否失效。
 - `preview.rs` 通过 assets 读取地表材质、分件和贴图，打包植被表来源与问题、自然植被、检查报告、编号映射、桌面快照与含通用提示词的可选 HTML，支持初始焦点、PNG iTXt 定位读写。
 
 2026-12-30 desktop::generate_map 通过 environment::from_prompt 返回单句地形的只读快照，不改会话 MOD 或工作簿。
@@ -31,5 +32,7 @@
 2026-12-26 main.rs 单列可预览的网格冲突，preview.rs 按需生成只读地形，CLI 不把预览高度当作落点。
 
 2026-12-29 地表按声明长度独立解码，单独校验 BRUS，仍拒绝未知尾段。
+
+2027-01-01 project.rs 共用 assets 的物品表解析；edit.rs 支持 place kind=item 及物品 VarNo 参数。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

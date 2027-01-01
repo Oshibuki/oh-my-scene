@@ -7,6 +7,8 @@
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf, process::Command};
 use tempfile::TempDir;
+#[path = "workbench/verification.rs"]
+mod verification;
 #[path = "workbench/cases.rs"]
 mod workbench;
 struct Fixture(TempDir);

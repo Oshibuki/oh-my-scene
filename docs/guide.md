@@ -4,6 +4,8 @@
 
 如果要让 Agent 继续已有方案，请说清草稿名，或把该标签导出的原始 PNG 发给它。只读预览时无需提交到游戏。
 
+制作整张地图参见[制作、验证与交付地图](map-production.md)。下文的草稿验证命令为源码版新增能力，已发布的 0.1.5 下载包未必包含。
+
 ## 下载与安装
 
 [0.1.5 预览版](https://openbrfstudio.okethan.com/oh-my-scene/#download) · [SHA-256 校验值](https://openbrfstudio.okethan.com/downloads/oh-my-scene/SHA256SUMS.txt)
@@ -40,6 +42,24 @@ oh-my-scene mesh --tab ID --from-entry 0 --to-entries 1,2 --collision
 ```
 
 替换示例中的 ID、版本和入口编号。每次保存会重新校验原场景版本和草稿版本。每次修改本地请求文件后都要运行 `draft save`，窗口才会刷新。
+
+### 完整路线和验证报告
+
+保存草稿后，使用固定 ID 验证明确的 XYZ 路线和对象约束：
+
+~~~sh
+oh-my-scene draft verify ID --checks @checks.json --out validation.json
+oh-my-scene draft render ID --out review.html
+oh-my-scene draft verify ID --checks @checks.json --against validation.json
+~~~
+
+checks.json 的格式与机位、部署和引擎验收要求见[制作指南](map-production.md#按完整玩家路线检查)。报告区分静态 PASS、FAIL 与输入不完整的 INCOMPLETE；旧报告另显示 CURRENT 或 STALE。预览的 content_identity 对应验证报告的 identity.content，完整验证另计算资源内容指纹。只看源 revision 不能区分同一场景的不同草稿。成功生成报告即退出 0，自动化须读取 status 和 freshness.status。
+
+验证读取已保存草稿，输出文件必须是新文件，不会应用修改或部署测试服。保守身体盒和离散采样不能替代人物控制器、机关运行、联机与性能实测。
+
+### 放置物品与脚本参数
+
+新增物品可用 `{"op":"place","kind":"item","name":"itm_sniper_crossbow","at":[100,100,10],"prop_vars":[6,120]}`。工具按目标 MOD 的物品表解析编号及默认模型，写入 SCO item 类型；prop_vars 第二列上限仍为127。GK 标枪连弩需给配套 spr_zz_active_point 同样的 [6,120]，并配齐零件后进游戏验证。
 
 ### 多份草稿与原文件
 
@@ -175,6 +195,12 @@ oh-my-scene terrain --tab ID --set '{"vegetation":0,"disable_grass":true}'
 手工对象与自然层依次查找 MOD 的 Data、MOD 根目录、本体 Data 中的 `flora_kinds.txt`，共用第一张非空表。用 `inspect SCENE --kind flora` 查看来源 `flora_source`、解析问题 `flora_issue` 和对象定义。缺表时请关联正确的本体目录。若旧草稿提示定义有变，请核对植被名称和变体，重新预览后再应用。
 
 自然层按地貌、种类、密度和种子采样，排除水下、陡坡、道路和裸土。模型来自 BRF，缺失或超出渲染预算时显示简化轮廓。草、灌木、树、岩石可单独隐藏。数量和位置为限量估算，未复刻游戏运行时的全部规则，不参与碰撞、寻路和对象编号，也不会写成手工植被。最后请进游戏核对。
+
+### 导入绝对高度网格
+
+已有设计高度时，可在草稿请求中使用 terrain.heightmap。grid 填列数和行数，step 填米制格距，heights 按 y 行、x 列保存全部绝对高度，单位米。例如 grid 为 [178,180]、step 为 2 时，需要32040个高度。用 mesh --tab ID --terrain 回读草稿高度核对。
+
+导入网格必须与目标地形的实际网格和步长一致。工具不重采样，拒绝数量不符、无效数字和绝对值超过100000米的高度。同一请求先生成地形，再按顺序执行高度图与画笔，最后计算物件贴地。它保留其他地表层与 BRUS 尾块，仍通过草稿预览、版本检查和确认应用；只有显式 terrain.generate 才会同时更改地形码。
 
 ## 一句话生成地形
 

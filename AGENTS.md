@@ -17,7 +17,7 @@
 - `package.json`、`package-lock.json` 固定前端工具、Three.js 和本地打包命令。
 - `tauri.conf.json` 定义应用标识、窗口、离线策略和各平台打包参数，在首次打包前生成桌面资源。
 - `README.md` 通过桥梁改造案例介绍试用下载、并行草稿和 Agent 调用。
-- `.gitignore` 排除游戏资产、本地状态、代理工作区笔记、依赖与构建产物。
+- `.gitignore` 排除游戏资产、本地状态、代理工作区笔记、依赖、Python 字节码与构建产物。
 
 ## 协作与数据边界
 
@@ -29,6 +29,7 @@
 ```sh
 npm ci
 npm test
+python3 -m unittest discover -s tests -p 'test_scene_package.py'
 cargo fmt --check
 cargo test --locked --no-default-features
 cargo test --locked --features custom-protocol
@@ -37,6 +38,12 @@ npm run build
 ```
 
 ## 变更记录
+
+2027-01-01 新增只读 draft verify，将完整双向路线、对象等比缩放和区域约束绑定到草稿、最终内容和资源字节指纹；安装包校验器核对声明依赖、完整场景记录与道具表基线。制作流程区分静态检查、部署、真人玩法与性能验收。
+
+2027-01-01 整理高度图、物品参数和验证功能的源码文档，排除根目录本机渲染成果、待办和历史交接笔记。
+
+2026-12-31 terrain.heightmap 支持在草稿中导入同尺寸、同步长的绝对高度网格，复用确认、备份和地形回读流程。
 
 2026-12-31 整理中英文首页、手册与模块说明，源码地址和反馈链接指向 Oshibuki 仓库，忽略本地代理状态与个人交接笔记。
 
@@ -69,6 +76,8 @@ npm run build
 2026-12-26 0.1.3 加入地形码生成和自然植被估算，先预览再确认。
 
 2026-12-26 固定室外场景的 SCO 与地形码尺寸不同时，查看器按原点对齐预览。Agent 查询和写入继续隔离估算高度。
+
+2027-01-01 place 支持物品类型及两列 VarNo，按目标物品表解析编号和模型。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 

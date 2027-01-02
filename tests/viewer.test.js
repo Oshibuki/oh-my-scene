@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 合成四顶点高度、两层寻路面、桌面 Agent 入口和离线查看器的地形函数
- * [OUTPUT]: 地形、导航、提示词、场景查询、海墙支撑、游戏素材和相对路径安装的回归断言
+ * [OUTPUT]: 地形、导航、提示词、场景查询、海墙支撑与住宅净空、游戏素材和相对路径安装的回归断言
  * [POS]: Node 无窗口验证，不读取本机游戏数据
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -20,6 +20,38 @@ import {applyWarbandAssets} from '../tools/render-constantinople-warband.mjs'
 import {terrainSampler} from '../tools/terrain-sample.mjs'
 
 const bytes=values=>Buffer.from(values).toString('base64')
+function footprint(positions,o){
+  const r=o.rotation,matrix=new T.Matrix4().makeBasis(new T.Vector3(...r.slice(0,3)),new T.Vector3(...r.slice(3,6)),new T.Vector3(...r.slice(6)))
+    .scale(new T.Vector3(...o.scale)).setPosition(...o.position)
+  const points=[]
+  for(let i=0;i<positions.length;i+=3){const p=new T.Vector3(...positions.slice(i,i+3)).applyMatrix4(matrix);points.push([p.x,p.y])}
+  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  const half=points=>{const hull=[];for(const p of points){while(hull.length>1&&cross(hull.at(-2),hull.at(-1),p)<=0)hull.pop();hull.push(p)}return hull.slice(0,-1)}
+  return [...half(points),...half(points.toReversed())]
+}
+function overlaps(a,b){
+  return ![a,b].some(polygon=>polygon.some((p,i)=>{
+    const q=polygon[(i+1)%polygon.length],axis=[q[1]-p[1],p[0]-q[0]]
+    const extent=points=>points.map(p=>p[0]*axis[0]+p[1]*axis[1])
+    const aa=extent(a),bb=extent(b)
+    return Math.max(...aa)<Math.min(...bb)||Math.max(...bb)<Math.min(...aa)
+  }))
+}
+function assertCoastalHousingClear(data){
+  const walls=[]
+  for(const o of data.original.filter(o=>o.name.includes('海墙'))){
+    for(const part of data.models[o.mesh]){
+      const size=o.mesh.startsWith('native/')?part.p.length:108
+      for(let i=0;i<part.p.length;i+=size)walls.push(footprint(part.p.slice(i,i+size),o))
+    }
+  }
+  assert(walls.length>0)
+  for(const o of data.original.filter(o=>o.mesh.startsWith('house_'))){
+    const house=footprint(data.models[o.mesh].flatMap(part=>part.p),o)
+    assert(!walls.some(wall=>overlaps(house,wall)),`住宅与海墙相交 ${o.name} ${o.position.slice(0,2)}`)
+  }
+}
 test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
   const out=mkdtempSync(join(tmpdir(),'oh-my-scene-html-'))
   t.after(()=>rmSync(out,{recursive:true,force:true}))
@@ -32,6 +64,7 @@ test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
   assert.doesNotThrow(()=>new Script(scripts[2][2]))
   assert(!scripts[2][2].includes('/*SCRIPT*/'))
   const schematic=JSON.parse(scripts[0][2]),displayed=terrain(schematic.ground,new Map())
+  await t.test('城区住宅完整足迹避开内移海墙及塔楼',()=>assertCoastalHousingClear(schematic))
   for(const name of ['南侧与博斯普鲁斯海墙','金角湾海墙']){
     for(const part of schematic.models[name])for(let i=0;i<part.p.length;i+=108){
       const xs=[],ys=[],zs=[]
@@ -70,6 +103,9 @@ test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
     assert(result.assetSource.replacedObjects>1000)
     assert.equal(result.assetSource.models.house_0,'stone_house_a')
     assert.deepEqual(result.original.map(o=>o.id),result.original.map((_,id)=>id))
+    const houses=objects=>objects.filter(o=>o.mesh.startsWith('house_')).map(({position,rotation,scale})=>({position,rotation,scale}))
+    assert.deepEqual(houses(result.original),houses(data.original))
+    assertCoastalHousingClear(result)
     for(const o of result.original.filter(o=>o.mesh.startsWith('native/'))){
       const [x,y,z]=o.position,groundZ=profile([x,y,z],displayed,nav(),surface).ground_z
       assert(Math.abs(z-groundZ)<.0001,`Native 城墙底部与显示地表不符 ${z} != ${groundZ}`)

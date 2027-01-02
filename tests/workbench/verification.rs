@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 合成临时 MOD、实际 CLI、独立工作簿和真实碰撞三角面
- * [OUTPUT]: 路线地形净空、编号与固定地形缺失、历史身份、证据失效和只读回归
+ * [OUTPUT]: 路线地形净空、编号与固定或随机地形缺失、历史身份、证据失效和只读回归
  * [POS]: 不依赖游戏资源的端到端验收
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -669,6 +669,49 @@ fn verification_requires_exact_object_binding_and_fixed_terrain() {
             .iter()
             .any(|v| v.as_str().unwrap().starts_with("terrain:"))
     );
+}
+
+#[test]
+fn verification_random_terrain_is_incomplete_but_no_terrain_is_valid() {
+    for (flags, status) in [(0, "PASS"), (256 | 512, "INCOMPLETE")] {
+        let f = fixture(&plane(-8., -8., 8., 8., 0.), &plane(-8., 6., 8., 8., 3.));
+        f.declare(flags);
+        let id = tab(&f);
+        let result = verify(&f, &id, &spec(0.));
+        assert_eq!(result["status"], status, "{result}");
+        assert_eq!(result["routes"][0]["forward"]["status"], "PASS");
+        assert_eq!(
+            result["unresolved"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| { value.as_str().unwrap().starts_with("terrain:") }),
+            flags != 0,
+            "{result}"
+        );
+        if flags != 0 {
+            let mut old = result.clone();
+            old["unresolved"] = json!([]);
+            old["status"] = json!("PASS");
+            let report = f.0.path().join("old-random-report.json");
+            fs::write(&report, old.to_string()).unwrap();
+            let compared = f.invoke(
+                &[
+                    "draft",
+                    "verify",
+                    &id,
+                    "--checks",
+                    &spec(0.).to_string(),
+                    "--against",
+                    report.to_str().unwrap(),
+                ],
+                true,
+            );
+            assert_eq!(compared["status"], "INCOMPLETE");
+            assert_eq!(compared["freshness"]["status"], "STALE");
+            assert_eq!(compared["freshness"]["reasons"], json!(["results_changed"]));
+        }
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 独立临时 MOD、合成 SCO 与双层 BRF 及实际可执行文件
- * [OUTPUT]: 单句地形的确定性、整词禁用词、否定别名、数字尺寸及只读边界，草稿、网格、场景读写、BRUS 尾块保留、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
+ * [OUTPUT]: 单句地形的确定性、整词禁用词、否定别名、含里与英里的数字尺寸及只读边界，草稿、网格、场景读写、BRUS 尾块保留、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
  * [POS]: 隔离测试，不触碰游戏目录
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -61,8 +61,14 @@ fn sentence_terrain_is_reproducible_and_read_only() {
     ] {
         f.invoke(&["terrain", "--prompt", sentence], false);
     }
-    for sentence in ["２００米平原", "三百米平原", "两百×三百米平原", "三百平原"]
-    {
+    for sentence in [
+        "２００米平原",
+        "三百米平原",
+        "两百×三百米平原",
+        "三百平原",
+        "一里平原",
+        "一英里平原",
+    ] {
         assert!(
             f.invoke(&["terrain", "--prompt", sentence], false)["error"]
                 .as_str()

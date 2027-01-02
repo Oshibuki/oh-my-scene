@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 最终场景、真实 BRF 碰撞、带参考高度的完整路线和身体尺寸
- * [OUTPUT]: 不扫描寻路的双向落脚采样、地形和碰撞体身体盒检查、首次失败和缺失资源
+ * [OUTPUT]: 双向落脚采样、地形与植被变体等碰撞体身体盒检查、首次失败和缺失碰撞声明或资源
  * [POS]: 有界离散静态检查，不模拟角色控制器、动画或连续扫掠
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -150,7 +150,8 @@ impl<'a, 'b> Walk<'a, 'b> {
                     if world
                         .project
                         .definition(o.kind, &o.name)
-                        .is_none_or(|d| !matches!(d.collision.as_str(), "" | "0" | "none"))
+                        .and_then(|d| d.collision(o))
+                        .is_none_or(|key| !matches!(key, "" | "0" | "none"))
                     {
                         unresolved.push(format!("collision:{id}:{}", o.name));
                     }

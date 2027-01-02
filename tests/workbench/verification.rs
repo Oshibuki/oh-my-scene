@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 合成临时 MOD、实际 CLI、独立工作簿和真实碰撞三角面
- * [OUTPUT]: 路线地形净空、编号与固定或随机地形缺失、历史身份、证据失效和只读回归
+ * [OUTPUT]: 路线净空、植被变体碰撞与缺失、编号和地形缺失、历史身份、证据失效和只读回归
  * [POS]: 不依赖游戏资源的端到端验收
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -219,6 +219,87 @@ fn verification_constraints_and_missing_collision_are_not_passes() {
             .iter()
             .any(|v| v.as_str().unwrap().starts_with("collision:1:"))
     );
+}
+#[test]
+fn verification_uses_flora_variant_collisions_and_reports_unknown_bodies() {
+    for doubled in [false, true] {
+        for (variant, expected) in [
+            (0, "PASS"),
+            (1, "FAIL"),
+            (2, "PASS"),
+            (3, "INCOMPLETE"),
+            (4, "INCOMPLETE"),
+            (5, "INCOMPLETE"),
+        ] {
+            let f = fixture(&plane(-8., -8., 8., 8., 0.), &wall(0., -8., 8., 0., 4.));
+            let mut flora = String::from("1\npine 0 5\n");
+            for row in ["0 bo_floor", "0 bo_obstacle", "0 0", "0 bo_missing", "0"] {
+                flora.push_str(row);
+                flora.push('\n');
+                if doubled {
+                    flora.push_str(" 0 0 0 0\n");
+                }
+            }
+            fs::write(f.0.path().join("flora_kinds.txt"), flora).unwrap();
+            let mut bytes = vec![];
+            for n in [-717i32, 4, 2] {
+                bytes.extend(n.to_le_bytes());
+            }
+            for (kind, name, number) in [(0, "spr_floor", 0), (4, "pine", variant)] {
+                let start = bytes.len();
+                record(&mut bytes, kind, name, number);
+                bytes[start + 48..start + 60].fill(0);
+            }
+            for n in [12i32, 0, 0, 0] {
+                bytes.extend(n.to_le_bytes());
+            }
+            fs::write(f.scene(), &bytes).unwrap();
+            let id = tab(&f);
+            let result = verify(&f, &id, &spec(0.));
+            assert_eq!(
+                result["status"], expected,
+                "variant={variant}, doubled={doubled}: {result}"
+            );
+            assert_eq!(
+                result["routes"][0]["forward"]["status"], expected,
+                "{result}"
+            );
+            assert_eq!(
+                result["routes"][0]["reverse"]["status"], expected,
+                "{result}"
+            );
+            if expected == "FAIL" {
+                assert_eq!(
+                    result["routes"][0]["forward"]["failure"]["reason"],
+                    "body_collision"
+                );
+                assert_eq!(result["routes"][0]["forward"]["failure"]["object"], 1);
+            }
+            assert_eq!(
+                result["unresolved"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| v.as_str().unwrap().starts_with("collision:1:")),
+                expected == "INCOMPLETE",
+                "{result}"
+            );
+            if !doubled && variant <= 2 {
+                let out = f.0.path().join("flora.html");
+                f.invoke(
+                    &["draft", "render", &id, "--out", out.to_str().unwrap()],
+                    true,
+                );
+                let preview = payload(&fs::read_to_string(out).unwrap());
+                let body = ["bo_floor", "bo_obstacle", "0"][variant as usize];
+                assert_eq!(preview["original"][1]["body"], body);
+                if variant != 2 {
+                    assert!(preview["bodies"][body].is_object());
+                }
+            }
+            assert_eq!(f.bytes(), bytes);
+        }
+    }
 }
 #[test]
 fn verification_report_content_freshness_and_read_only_output() {

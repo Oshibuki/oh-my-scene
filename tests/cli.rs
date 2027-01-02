@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 独立临时 MOD、合成 SCO 与双层 BRF 及实际可执行文件
- * [OUTPUT]: 单句地形的确定性、整词禁用词、否定别名、含里与英里的数字尺寸及只读边界，草稿、网格、场景读写、BRUS 尾块保留、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
+ * [OUTPUT]: 单句地形的确定性、无植被别名、禁用词、数字尺寸及只读边界，草稿、网格、场景读写、BRUS 尾块保留、地形与水位、异尺寸预览与写入隔离、批量落点、快照定位和撤销断言
  * [POS]: 隔离测试，不触碰游戏目录
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -32,6 +32,11 @@ fn sentence_terrain_is_reproducible_and_read_only() {
     let dry = f.invoke(&["terrain", "--prompt", "平坦草原无河流无植被"], true);
     assert_eq!(dry["settings"]["place_river"], false);
     assert_eq!(dry["settings"]["vegetation"], 0);
+    for sentence in ["plain no vegetation", "plain without vegetation"] {
+        let barren = f.invoke(&["terrain", "--prompt", sentence], true);
+        assert_eq!(barren["settings"]["vegetation"], 0, "{sentence}");
+        assert_eq!(barren["settings"]["disable_grass"], true, "{sentence}");
+    }
     assert_eq!(
         f.invoke(&["terrain", "--prompt", "broad plain"], true)["settings"]["region_type"],
         3

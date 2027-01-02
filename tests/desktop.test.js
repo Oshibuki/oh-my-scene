@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 桌面真实启动与标签脚本、隔离 DOM 和可控异步 Tauri 响应
- * [OUTPUT]: 地形生成、后续场景导航、预览隔离和显式窗口唤醒回归
+ * [OUTPUT]: 地形生成与取消进度、后续场景导航、预览隔离和显式窗口唤醒回归
  * [POS]: Node 无窗口桌面流程测试，不读取本机 MOD
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -10,7 +10,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const script=name=>readFileSync(new URL('../viewer/desktop/'+name,import.meta.url),'utf8').replace(/^import .*$/gm,'').replace('export function workbench','function workbench')
-const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done});return {promise,resolve}}
+const deferred=()=>{let resolve,reject;const promise=new Promise((done,fail)=>{resolve=done;reject=fail});return {promise,resolve,reject}}
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 function desktop(){
   function element(){
@@ -59,6 +59,15 @@ test('生成预览正常完成时显示地形',async()=>{
   app.generation.resolve(app.encode({title:'Generated',generation:{summary:'Plain',code:'0x0'}}))
   await done
   assert.deepEqual(app.mounted,['Generated'])
+  assert.equal(app.el('generationStatus').textContent,'预览已生成，可修改描述后再次生成。')
+})
+
+test('当前生成请求失败时保留错误提示',async()=>{
+  const app=desktop(),{done}=await app.generate()
+  app.generation.reject(new Error('generation failure'))
+  await done
+  assert.deepEqual(app.mounted,[])
+  assert.equal(app.el('generationStatus').textContent,'Error: generation failure')
 })
 
 test('独立预览期间暂停普通工作簿刷新，显式打开请求仍唤醒并加载目标标签',async()=>{
@@ -93,6 +102,16 @@ for(const action of ['select','open'])for(const loaded of [false,true]){
     if(!loaded){app.load.resolve(app.encode({title:'Scene A'}));await navigate}
     await settle()
     assert.deepEqual(app.mounted,['Scene A'])
-    assert.equal(app.el('generationStatus').textContent.includes('预览已生成'),false)
+    assert.equal(app.el('generationStatus').textContent,'')
   })
 }
+
+test('取消后的生成请求失败时清除进度且保留后续场景',async()=>{
+  const app=desktop(),{done}=await app.generate()
+  app.load.resolve(app.encode({title:'Scene A'}))
+  await app.el('matches').children[0].onclick()
+  app.generation.reject(new Error('late generation failure'))
+  await done
+  assert.deepEqual(app.mounted,['Scene A'])
+  assert.equal(app.el('generationStatus').textContent,'')
+})

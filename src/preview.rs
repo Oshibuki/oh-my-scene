@@ -1,6 +1,6 @@
 /*
  * [INPUT]: assets 只读资源索引、World 资源目录、可显示的地形含仅预览网格、原场景与可选变更计划
- * [OUTPUT]: 最终内容身份、手工植被来源、桌面和离线三维数据、固定 RGBA 数组缩略图、布置请求、原始编号、碰撞体、地表与寻路双版本及缺失清单
+ * [OUTPUT]: 最终内容身份、手工植被来源及变体碰撞、桌面和离线三维数据、RGBA 缩略图、布置请求、原始编号、地表与寻路双版本及缺失清单
  * [POS]: 查看器数据打包、持久化标签、无本机路径的离线提示词、启动与定位截图读写
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -101,7 +101,7 @@ impl Library {
 fn objects(world: &World, s: &Scene, c: Option<&Catalog>, lib: &mut Library) -> Vec<Value> {
     s.objects.iter().enumerate().map(|(id,o)|{
         let (mesh,hidden)=world.model(o).unwrap_or_default();
-        let body=world.project.definition(o.kind,&o.name).map(|d|d.collision.as_str()).unwrap_or("");
+        let body=world.project.definition(o.kind,&o.name).and_then(|d|d.collision(o)).unwrap_or("");
         if let Some(c)=c{
             if !matches!(body,""|"none"|"0")&&!lib.bodies.contains_key(body){
                 let geometry=c.collision(body).ok().flatten();

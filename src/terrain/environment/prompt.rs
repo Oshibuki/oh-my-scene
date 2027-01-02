@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 一句中英文地形描述
- * [OUTPUT]: 有界、确定性的地形参数与识别摘要，统一别名否定并拒绝含里和英里的数字尺寸与道路
+ * [OUTPUT]: 有界、确定性的地形参数与摘要，识别无植被和否定地貌，拒绝含里和英里的数字尺寸与道路
  * [POS]: 本地关键词生成，不调用模型或写入 MOD
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -113,7 +113,14 @@ pub(super) fn parse(text: &str) -> Result<Description> {
     let river = !no_river && contains(&text, &["河", "river"]);
     let barren = contains(
         &text,
-        &["无植被", "没有植被", "不要植被", "no vegetation", "barren"],
+        &[
+            "无植被",
+            "没有植被",
+            "不要植被",
+            "no vegetation",
+            "without vegetation",
+            "barren",
+        ],
     );
     let dense = contains(&text, &["茂密", "浓密", "dense"]);
     let sparse = contains(&text, &["稀疏", "sparse"]);

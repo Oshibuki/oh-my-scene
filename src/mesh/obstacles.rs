@@ -1,6 +1,6 @@
 /*
  * [INPUT]: assets 只读资源索引、BRF 物理面、球和胶囊以及 SCO 变换
- * [OUTPUT]: 静态碰撞体缓存、世界空间碰撞测试、多层行走面与检测预算
+ * [OUTPUT]: 按植被变体选择的静态碰撞体缓存、世界空间碰撞测试、多层行走面与检测预算
  * [POS]: 碰撞面按精确三角形检测，圆体使用保守包围盒
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -21,15 +21,17 @@ impl Library {
         let Some(d) = world.project.definition(o.kind, &o.name) else {
             return Ok(None);
         };
-        let key = &d.collision;
-        if matches!(key.as_str(), "" | "none" | "0") {
+        let Some(key) = d.collision(o) else {
+            return Ok(None);
+        };
+        if matches!(key, "" | "none" | "0") {
             return Ok(None);
         }
         let Some(c) = &world.catalog else {
             return Ok(None);
         };
         if !self.bodies.contains_key(key) {
-            self.bodies.insert(key.clone(), c.collision(key)?);
+            self.bodies.insert(key.to_owned(), c.collision(key)?);
         }
         let Some(body) = &self.bodies[key] else {
             return Ok(None);

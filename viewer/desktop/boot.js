@@ -1,6 +1,6 @@
 /*
  * [INPUT]: Tauri 工作簿命令、agent.js 的提示词绑定和场景摘要、共用视口 mount 和 shot 的 PNG 生成
- * [OUTPUT]: 选择 MOD、检索场景、随导航失效的一句话地形预览、多标签草稿、通用提示词和本机截图
+ * [OUTPUT]: 选择 MOD、检索场景、随导航失效且清除进度的地形预览、多标签草稿、通用提示词和本机截图
  * [POS]: 独立桌面程序入口，复用本地工作簿的确认流程
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -150,6 +150,7 @@ function generator(){
       status.classList.add('error')
       status.textContent=String(error)
     }finally{
+      if(token!==navigation)status.textContent=''
       generating=false
       form.removeAttribute('aria-busy')
       for(const control of form.querySelectorAll('button,textarea'))control.disabled=false

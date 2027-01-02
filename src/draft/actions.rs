@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 标签 ID、期望版本、目标 MOD 与标签记录的本体目录、布置请求
- * [OUTPUT]: 含内容和草稿身份的最终快照、地形码、并发草稿命令及应用校验
+ * [OUTPUT]: 绑定所选历史请求的内容和草稿身份、最终快照、地形码及应用校验
  * [POS]: 只在用户确认指定预览后走 store 事务
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -138,8 +138,13 @@ impl Tab {
         info["revision"] = json!(s.revision);
         info["conflict"] =
             json!(!info["request"].is_null() && info["request"]["revision"] != s.revision);
-        if !info["conflict"].as_bool().unwrap_or(true) {
-            let (p, s, _) = self.resolved()?;
+        if !info["conflict"].as_bool().unwrap_or(true)
+            && (version.is_none() || !info["request"].is_null())
+        {
+            let mut selected = self.clone();
+            selected.version = version.unwrap_or(self.version);
+            selected.dirty = !info["request"].is_null();
+            let (p, s, _) = selected.resolved()?;
             info["content_identity"] = json!(crate::verification::content(
                 &p,
                 &s,
@@ -147,7 +152,7 @@ impl Tab {
                 &p.sites[&s.name],
                 self.level
             )?);
-            info["draft_identity"] = json!(crate::verification::draft(self)?);
+            info["draft_identity"] = json!(crate::verification::draft(&selected)?);
         }
         Ok(info)
     }

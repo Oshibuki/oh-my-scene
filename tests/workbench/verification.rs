@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 合成临时 MOD、实际 CLI、独立工作簿和真实碰撞三角面
- * [OUTPUT]: 完整路线反例、层选择、约束、证据失效和只读回归
+ * [OUTPUT]: 路线地形净空、编号与固定地形缺失、历史身份、证据失效和只读回归
  * [POS]: 不依赖游戏资源的端到端验收
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -56,9 +56,10 @@ fn fixture(floor: &[Tri], obstacle: &[Tri]) -> Fixture {
     for n in [-717i32, 4, 2] {
         data.extend(n.to_le_bytes());
     }
-    for name in ["spr_floor", "spr_obstacle"] {
+    for (index, name) in ["spr_floor", "spr_obstacle"].into_iter().enumerate() {
         let start = data.len();
         record(&mut data, 0, name, 0);
+        data[start + 4..start + 8].copy_from_slice(&(index as u32).to_le_bytes());
         data[start + 48..start + 60].fill(0);
     }
     for n in [12i32, 0, 0, 0] {
@@ -258,6 +259,14 @@ fn verification_report_content_freshness_and_read_only_output() {
         )
     };
     assert_eq!(compare(&q)["freshness"]["status"], "CURRENT");
+    let mut previous_checker = old.clone();
+    previous_checker["checker"] = json!("static-route-box-v1");
+    fs::write(&report, previous_checker.to_string()).unwrap();
+    assert_eq!(
+        compare(&q)["freshness"]["reasons"],
+        json!(["checker_changed"])
+    );
+    fs::write(&report, old.to_string()).unwrap();
     fs::write(f.0.path().join("Textures/existing.dds"), b"bbbb").unwrap();
     assert_eq!(
         compare(&q)["freshness"]["reasons"],
@@ -601,4 +610,155 @@ fn verification_invalid_specs_are_rejected() {
     for x in invalid {
         f.invoke(&["draft", "verify", &id, "--checks", &x.to_string()], false);
     }
+}
+
+#[test]
+fn verification_accepts_non_utf8_ini_comments_and_hashes_original_bytes() {
+    let f = fixture(&plane(-8., -8., 8., 8., 0.), &plane(-8., 6., 8., 8., 3.));
+    let id = tab(&f);
+    let before = verify(&f, &id, &spec(0.));
+    fs::write(
+        f.0.path().join("module.ini"),
+        b"load_mod_resource=checks # caf\xe9\n",
+    )
+    .unwrap();
+    let after = verify(&f, &id, &spec(0.));
+    assert_eq!(after["status"], "PASS", "{after}");
+    assert_ne!(
+        before["resource_fingerprint"],
+        after["resource_fingerprint"]
+    );
+}
+
+#[test]
+fn verification_requires_exact_object_binding_and_fixed_terrain() {
+    let f = fixture(&plane(-8., -8., 8., 8., 0.), &plane(-8., 6., 8., 8., 3.));
+    let id = tab(&f);
+    assert_eq!(verify(&f, &id, &spec(0.))["status"], "PASS");
+    let mut data = f.bytes();
+    data[16..20].copy_from_slice(&1u32.to_le_bytes());
+    fs::write(f.scene(), &data).unwrap();
+    let stale = verify(&f, &id, &spec(0.));
+    assert_eq!(stale["status"], "INCOMPLETE", "{stale}");
+    assert!(
+        stale["unresolved"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("binding:0:by_name"))
+    );
+    let req = f.request(json!([{"op":"reindex","id":0}]));
+    f.invoke(
+        &["draft", "save", &id, "--version", "1", "--request", &req],
+        true,
+    );
+    assert_eq!(verify(&f, &id, &spec(0.))["status"], "PASS");
+    data[16..20].copy_from_slice(&0u32.to_le_bytes());
+    for n in [0xff4ad1a6u32, 12, 0, 2, 2] {
+        data.extend(n.to_le_bytes());
+    }
+    fs::write(f.scene(), data).unwrap();
+    f.declare(256);
+    let id = tab(&f);
+    let q = json!({"schema_version":1,"constraints":[{"kind":"uniform_scale","object":0}]});
+    let missing = verify(&f, &id, &q);
+    assert_eq!(missing["status"], "INCOMPLETE", "{missing}");
+    assert!(
+        missing["unresolved"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_str().unwrap().starts_with("terrain:"))
+    );
+}
+
+#[test]
+fn historical_draft_show_binds_identities_to_the_selected_request() {
+    let f = fixture(&plane(-8., -8., 8., 8., 0.), &plane(-8., 6., 8., 8., 3.));
+    let id = tab(&f);
+    for (version, z) in [(1, 1), (2, 2)] {
+        let req = f.request(json!([{"op":"move","id":1,"by":[0,0,z]}]));
+        f.invoke(
+            &[
+                "draft",
+                "save",
+                &id,
+                "--version",
+                &version.to_string(),
+                "--request",
+                &req,
+            ],
+            true,
+        );
+        if version == 1 {
+            let old = f.invoke(&["draft", "show", &id], true);
+            fs::write(f.0.path().join("old-show.json"), old.to_string()).unwrap();
+        }
+    }
+    let old: Value =
+        serde_json::from_slice(&fs::read(f.0.path().join("old-show.json")).unwrap()).unwrap();
+    let historical = f.invoke(&["draft", "show", &id, "--at", "2"], true);
+    assert_eq!(historical["request"], old["request"]);
+    assert_eq!(historical["content_identity"], old["content_identity"]);
+    assert_eq!(historical["draft_identity"], old["draft_identity"]);
+    let empty = f.invoke(&["draft", "show", &id, "--at", "1"], true);
+    assert!(empty["request"].is_null());
+    assert!(empty.get("content_identity").is_none());
+    assert_eq!(empty["history"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn verification_checks_terrain_even_when_a_lower_prop_supplies_support() {
+    for ground in [1., 5.] {
+        let f = fixture(&plane(0., 0., 80., 80., 0.), &plane(0., 60., 80., 80., 3.));
+        f.declare(256);
+        let mut data = f.bytes();
+        for n in [0xff4ad1a6u32, 12, 0, 41, 41] {
+            data.extend(n.to_le_bytes());
+        }
+        fs::write(f.scene(), data).unwrap();
+        let id = tab(&f);
+        let req = f.request(json!([{"op":"terrain.heightmap","grid":[41,41],"step":2,"heights":vec![ground;41*41]}]));
+        f.invoke(
+            &["draft", "save", &id, "--version", "1", "--request", &req],
+            true,
+        );
+        let q = json!({"schema_version":1,"routes":[{"name":"buried_floor","waypoints":[[6,10,0],[14,10,0]]}]});
+        let result = verify(&f, &id, &q);
+        assert_eq!(result["status"], "FAIL", "{result}");
+        assert_eq!(
+            result["routes"][0]["forward"]["failure"]["reason"],
+            "terrain_collision"
+        );
+        assert_eq!(result["routes"][0]["reverse"]["status"], "FAIL");
+    }
+}
+
+#[test]
+fn verification_checks_steep_terrain_intersecting_only_the_body_edge() {
+    let f = fixture(&plane(0., 0., 80., 80., 0.), &plane(0., 60., 80., 80., 3.));
+    f.declare(256);
+    let mut data = f.bytes();
+    for n in [0xff4ad1a6u32, 12, 0, 41, 41] {
+        data.extend(n.to_le_bytes());
+    }
+    fs::write(f.scene(), data).unwrap();
+    let id = tab(&f);
+    let heights = (0..41 * 41)
+        .map(|i| ((i % 41) as f32 * 2. - 6.3) * 5.)
+        .collect::<Vec<_>>();
+    let req =
+        f.request(json!([{"op":"terrain.heightmap","grid":[41,41],"step":2,"heights":heights}]));
+    f.invoke(
+        &["draft", "save", &id, "--version", "1", "--request", &req],
+        true,
+    );
+    let sample = f.invoke(&["draft", "probe", &id, "6", "10"], true);
+    assert!(sample["ground_z"].as_f64().unwrap() < 0.);
+    let q = json!({"schema_version":1,"routes":[{"name":"slope_edge","waypoints":[[6,10,0],[6,11,0]]}]});
+    let result = verify(&f, &id, &q);
+    assert_eq!(result["status"], "FAIL", "{result}");
+    assert_eq!(
+        result["routes"][0]["forward"]["failure"]["reason"],
+        "terrain_collision"
+    );
 }

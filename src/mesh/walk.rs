@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 最终场景、真实 BRF 碰撞、带参考高度的完整路线和身体尺寸
- * [OUTPUT]: 双向逐段落脚与保守身体盒检查、首次失败位置和缺失资源
+ * [OUTPUT]: 不扫描寻路的双向落脚采样、地形和碰撞体身体盒检查、首次失败和缺失资源
  * [POS]: 有界离散静态检查，不模拟角色控制器、动画或连续扫掠
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -187,7 +187,7 @@ impl<'a, 'b> Walk<'a, 'b> {
     }
     fn support(&mut self, at: Vec3, q: &RouteSpec) -> Result<Option<f32>> {
         let [x, y, z] = at;
-        let ground = self.world.land.sample(&self.world.src.scene, [x, y]);
+        let ground = self.world.land.ground_sample([x, y]);
         let mut hits = Vec::new();
         if let (Some(h), Some(s)) = (ground.ground_z, ground.slope_deg) {
             hits.push((h, s));
@@ -269,6 +269,26 @@ impl<'a, 'b> Walk<'a, 'b> {
                     q.radius,
                     q.height - 0.02,
                 );
+                if let Some(terrain) = &self.world.land.mesh {
+                    if terrain
+                        .height([foot[0], foot[1]])
+                        .is_some_and(|z| z > shape.low())
+                    {
+                        return Ok(fail("terrain_collision", None));
+                    }
+                    for triangle in terrain.triangles_in(
+                        [foot[0] - q.radius, foot[1] - q.radius],
+                        [foot[0] + q.radius, foot[1] + q.radius],
+                    ) {
+                        self.budget = self
+                            .budget
+                            .checked_sub(1)
+                            .ok_or_else(|| anyhow::anyhow!("路线三角面检测预算耗尽，请拆分检查"))?;
+                        if shape.triangle(triangle) {
+                            return Ok(fail("terrain_collision", None));
+                        }
+                    }
+                }
                 for (id, solid) in &self.solids {
                     if !solid.bounds.intersects(&shape) {
                         continue;

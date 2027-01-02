@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 合成四顶点高度、两层寻路面、桌面 Agent 入口和离线查看器的地形函数
- * [OUTPUT]: 地形、导航、提示词、场景查询、HTML 脚本和游戏素材替换边界的回归断言
+ * [OUTPUT]: 地形、导航、提示词、场景查询、海墙支撑、游戏素材和相对路径安装的回归断言
  * [POS]: Node 无窗口验证，不读取本机游戏数据
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -8,7 +8,7 @@ import {bindPrompt,visibleScene} from '../viewer/desktop/agent.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync,chmodSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -17,6 +17,7 @@ import {promisify} from 'node:util'
 import * as T from 'three'
 import {terrain,makeWater,profile,reviewPoint} from '../viewer/ground.js'
 import {applyWarbandAssets} from '../tools/render-constantinople-warband.mjs'
+import {terrainSampler} from '../tools/terrain-sample.mjs'
 
 const bytes=values=>Buffer.from(values).toString('base64')
 test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
@@ -30,6 +31,19 @@ test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
   assert.equal(typeof JSON.parse(scripts[1][2]),'string')
   assert.doesNotThrow(()=>new Script(scripts[2][2]))
   assert(!scripts[2][2].includes('/*SCRIPT*/'))
+  const schematic=JSON.parse(scripts[0][2]),displayed=terrain(schematic.ground,new Map())
+  for(const name of ['南侧与博斯普鲁斯海墙','金角湾海墙']){
+    for(const part of schematic.models[name])for(let i=0;i<part.p.length;i+=108){
+      const xs=[],ys=[],zs=[]
+      for(let j=i;j<i+108;j+=3){xs.push(part.p[j]);ys.push(part.p[j+1]);zs.push(part.p[j+2])}
+      const bottom=Math.min(...zs),top=Math.max(...zs)
+      if(top-bottom<2)continue
+      const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2
+      const groundZ=profile([x,y,0],displayed,nav(),surface).ground_z
+      assert(groundZ>0,`海墙应位于陆地 ${name} ${x},${y}`)
+      assert(Math.abs(bottom-groundZ)<.0001,`海墙底部与显示地表不符 ${bottom} != ${groundZ}`)
+    }
+  }
   await t.test('游戏素材替换保留地形和地标，复用模型并校验资源',()=>{
     const data=JSON.parse(scripts[0][2])
     const geometry=new T.BoxGeometry(4,6,8).translate(7,-3,-10)
@@ -56,6 +70,11 @@ test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
     assert(result.assetSource.replacedObjects>1000)
     assert.equal(result.assetSource.models.house_0,'stone_house_a')
     assert.deepEqual(result.original.map(o=>o.id),result.original.map((_,id)=>id))
+    for(const o of result.original.filter(o=>o.mesh.startsWith('native/'))){
+      const [x,y,z]=o.position,groundZ=profile([x,y,z],displayed,nav(),surface).ground_z
+      assert(Math.abs(z-groundZ)<.0001,`Native 城墙底部与显示地表不符 ${z} != ${groundZ}`)
+      if(o.name.includes('海墙'))assert(groundZ>0,`Native 海墙应位于陆地 ${x},${y}`)
+    }
     for(const parts of Object.values(result.models))for(const p of parts){
       assert(p.p.every(Number.isFinite))
       if(p.map)assert(result.textures[p.map],`缺少纹理 ${p.map}`)
@@ -64,6 +83,18 @@ test('生成的城市 HTML 保留有效脚本和完整场景数据',async t=>{
     delete invalid.models.stone_house_a
     assert.throws(()=>applyWarbandAssets(data,invalid),/stone_house_a/)
   })
+})
+
+test('Linux 安装器接受当前目录下不带路径分隔符的程序名',{skip:process.platform!=='linux'},async t=>{
+  const out=mkdtempSync(join(tmpdir(),'oh-my-scene-install-'))
+  t.after(()=>rmSync(out,{recursive:true,force:true}))
+  const candidate=join(out,'candidate')
+  writeFileSync(candidate,'#!/bin/sh\nprintf \'oh-my-scene synthetic\\n\'\n')
+  chmodSync(candidate,0o755)
+  const prefix=join(out,'prefix')
+  await promisify(execFile)('bash',[fileURLToPath(new URL('../tools/install-linux.sh',import.meta.url)),
+    '--binary','candidate','--prefix',prefix],{cwd:out,env:{...process.env,XDG_DATA_HOME:join(out,'data')}})
+  assert.equal(readFileSync(join(prefix,'bin/oh-my-scene'),'utf8'),readFileSync(candidate,'utf8'))
 })
 
 const surface={water_plane_z:.25,water_source:'override'}
@@ -90,6 +121,16 @@ test('对角线控制高度、涂层与是否涉水',()=>{
   assert.equal(b.water_depth,0)
   assert.equal(b.water_z,null)
   assert.equal(b.material,'path')
+})
+
+test('工具高度采样与两种显示对角线的三角形及网格边界一致',()=>{
+  for(const direction of [0,1]){
+    const sample=terrainSampler({w:2,h:2,step:1,z:[0,1,1,0],split:bytes([direction,0,0,0])})
+    const ground=bed(direction)
+    for(const [x,y] of [[.25,.25],[.75,.25],[.25,.75],[.75,.75],[0,0],[1,1],[1,.5],[.5,1]]){
+      assert(Math.abs(sample(x,y)-profile([x,y,0],ground,nav(),surface).ground_z)<.000001)
+    }
+  }
 })
 test('关闭地面时河面仍沿三角形的岸线结束',()=>{
   const ground=bed(1)

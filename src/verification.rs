@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 最终草稿、场景定义、验证规范及可选旧报告
- * [OUTPUT]: 内容身份、资源字节指纹、路线及显式建筑约束、旧证据失效原因
+ * [OUTPUT]: 内容身份、资源字节指纹、绑定与固定地形缺失、路线和约束、旧证据失效原因
  * [POS]: 只读静态验收报告，不持久化工作簿状态，不授权应用或部署
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -16,7 +16,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::Path};
-const CHECKER: &str = "static-route-box-v1";
+const CHECKER: &str = "static-route-box-v2";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Status {
@@ -338,6 +338,7 @@ impl Report {
                                     | "footprint_step"
                                     | "step_height"
                                     | "body_collision"
+                                    | "terrain_collision"
                             )
                             && (f.reason == "body_collision") == f.object.is_some(),
                         "旧验证报告失败位置无效"
@@ -391,6 +392,14 @@ pub fn run(t: &Tab, input: &str, against: Option<&Path>, out: Option<&Path>) -> 
     };
     let world = World::read(&p, &s, t.game.as_deref(), t.level, true);
     unresolved.extend(world.issue.iter().cloned());
+    if crate::terrain::Source::of(&p.sites[&s.name]) == crate::terrain::Source::Fixed
+        && world.land.mesh.is_none()
+    {
+        unresolved.push(format!(
+            "terrain:{}",
+            world.land.reason.as_deref().unwrap_or("unavailable")
+        ));
+    }
     unresolved.extend(p.flora_issue.iter().cloned());
     for (id, o) in s
         .scene
@@ -399,6 +408,9 @@ pub fn run(t: &Tab, input: &str, against: Option<&Path>, out: Option<&Path>) -> 
         .enumerate()
         .filter(|(_, o)| matches!(o.kind, "prop" | "flora" | "item"))
     {
+        if p.conflict(o) {
+            unresolved.push(format!("binding:{id}:{}", p.binding(o)));
+        }
         let missing = match world.model(o) {
             Some(("" | "0" | "none", _)) => false,
             Some((name, _)) => match &world.catalog {
@@ -478,7 +490,7 @@ pub fn run(t: &Tab, input: &str, against: Option<&Path>, out: Option<&Path>) -> 
         None
     };
     let status = report_status(&routes, &constraints, &unresolved);
-    let report=Report {schema_version:1,checker:CHECKER.into(),identity,resource_fingerprint:fingerprint,checks_hash,status,scope:"static_sampled_upright_box_and_explicit_constraints".into(),limitations:vec!["Not an engine character controller, capsule sweep, gameplay or performance test.".into(),"Discrete samples can miss obstacles between samples; the upright square body and round-body bounds are conservative.".into(),"Nine footprint supports select the layer near each requested Z; body bottom uses the highest support plus 0.02m skin. Bridging footprint height differences within max_step is an approximation.".into(),"Static body collision checks cover prop/flora only. Items are checked for model dependencies, not gameplay collision or behavior.".into(),"Material and texture references, including sequence frames, are checked for existence; DDS contents are fingerprinted but not decoded or visually validated.".into(),"Resource fingerprint conservatively includes loaded archives, all enumerated DDS and selected definition/script tables. Freshness is content matching, not an attestation or deployment proof.".into()],routes,constraints,unresolved,freshness};
+    let report=Report {schema_version:1,checker:CHECKER.into(),identity,resource_fingerprint:fingerprint,checks_hash,status,scope:"static_sampled_upright_box_and_explicit_constraints".into(),limitations:vec!["Not an engine character controller, capsule sweep, gameplay or performance test.".into(),"Discrete samples can miss obstacles between samples; the upright square body and round-body bounds are conservative.".into(),"Nine footprint supports select the layer near each requested Z; body bottom uses the highest support plus 0.02m skin. Bridging footprint height differences within max_step is an approximation.".into(),"Static body collision checks cover terrain and prop/flora collisions. Items are checked for model dependencies, not gameplay collision or behavior.".into(),"Object-model material and texture references, including sequence frames, are checked for existence. Terrain-layer and river textures are not checked. DDS contents are fingerprinted but not decoded or visually validated.".into(),"Resource fingerprint conservatively includes loaded archives, all enumerated DDS and selected definition/script tables. Freshness is content matching, not an attestation or deployment proof.".into()],routes,constraints,unresolved,freshness};
     let value = json!(report);
     if let Some(path) = out {
         let path = if path.is_absolute() {

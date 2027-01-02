@@ -1,6 +1,6 @@
 /*
  * [INPUT]: Tauri 工作簿、草稿版本、共享三维视口
- * [OUTPUT]: 多标签切换、历史、实时刷新、独立只读地形预览和受控应用
+ * [OUTPUT]: 多标签切换与导航通知、历史、实时刷新、独立只读地形预览和受控应用
  * [POS]: 只保留一个活动 WebGL 上下文，视角按标签保存
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -20,7 +20,7 @@ function remember(tab,viewer){
 function recall(tab){
   try{return JSON.parse(localStorage.getItem(storage(tab.id)))}catch{return null}
 }
-export function workbench(show,browse,problem){
+export function workbench(show,browse,problem,navigate){
   let book,active,viewer,busy=false,again=false,loaded='',pending=false,standalone=false
   const seen=new Map()
   function announce(text){
@@ -39,6 +39,7 @@ export function workbench(show,browse,problem){
     announce(active.dirty?'已自动保存 · v'+active.version:'原场景')
   }
   async function act(action,id=active?.id,extra={}){
+    navigate()
     try{
       if(standalone){standalone=false;loaded='';leave()}
       const result=await invoke('tab_action',{action,id,version:active?.version,...extra})

@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 用户指定 MOD、本体目录、编译表及 SceneObj
- * [OUTPUT]: 道具、物品与植被定义、来源与标记、场景地名、地形码与声明水位、模型匹配状态和内容版本
+ * [OUTPUT]: 道具、物品与植被定义、独立物品表身份、场景地名、地形声明、模型匹配和内容版本
  * [POS]: 受限文件读取及名称解析
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -41,6 +41,7 @@ pub struct Project {
     pub sites: BTreeMap<String, Site>,
     pub defs: Vec<Def>,
     pub digest: String,
+    pub item_digest: String,
     pub flora_source: Option<&'static str>,
     pub flora_issue: Option<String>,
     game: Option<PathBuf>,
@@ -317,6 +318,12 @@ impl Project {
                     hidden: false,
                 }),
         );
+        p.item_digest = hash(&[&serde_json::to_vec(
+            &p.defs
+                .iter()
+                .filter(|d| d.kind == "item")
+                .collect::<Vec<_>>(),
+        )?]);
         let flora = p.load_flora()?;
         p.digest = hash(&[txt.as_bytes(), props.as_bytes(), flora.as_bytes()]);
         Ok(p)

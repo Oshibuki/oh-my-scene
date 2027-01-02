@@ -51,10 +51,12 @@ oh-my-scene --module "$GK" inspect scn_multi_castle_1 --query zz_active_point
 
 ```json
 [
-  {"op":"place","name":"spr_barrier_8m","at":[100,100,10],"prop_vars":[8,22]},
+  {"op":"place","name":"spr_barrier_8m","at":[100,100,10],"angles":[-90,0,0],"prop_vars":[8,22]},
   {"op":"place","name":"spr_zz_active_point","at":[120,100,10],"prop_vars":[8,22]}
 ]
 ```
+
+这里假设入口地面 Z 为 10 米，将屏障绕 X 轴旋转 −90° 后作为水平触发地板。实际摆放时把地板高度调整到目标场景的可行走表面，并在预览中确认覆盖范围；出口高度也按落点地面调整。
 
 ## 机关和出生点速查
 

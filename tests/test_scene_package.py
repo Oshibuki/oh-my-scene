@@ -1,18 +1,20 @@
 """Isolated delivery-check regressions; all package and MOD data are synthetic.
 
 [INPUT]: temporary package, synthetic resource bytes, readonly baseline MOD
-[OUTPUT]: CLI JSON, dependency failures, baseline and path isolation assertions
+[OUTPUT]: CLI JSON, dependency failures, exact target paths, u32 flags and path isolation assertions
 [POS]: Python standard-library regression suite for tools/verify-scene-package.py
 [PROTOCOL]: Changes require checking tests/AGENTS.md.
 """
 
 import hashlib
+import importlib.util
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools/verify-scene-package.py"
@@ -137,6 +139,56 @@ class PackageTest(unittest.TestCase):
     def test_terrain_code_must_match(self):
         self.manifest["scene"]["terrain_code"] = "0x5678"
         self.assertIn("terrain code differs", self.invoke("FAIL")["error"])
+
+    def test_scene_flags_are_ascii_u32(self):
+        for flags in ["２５６", "٢٥٦", "4294967296", "-1", "9" * 5000]:
+            with self.subTest(flags=flags):
+                record = f"scn_test test {flags} none none 0 0 100 100 -3 0x1234\n0\n0\nouter_terrain_plain\n"
+                self.manifest["scene"]["record"] = self.auxiliary("scene.txt", record.encode())
+                self.assertIn("invalid scene flags", self.invoke("FAIL")["error"])
+        record = b"scn_test test 4294967295 none none 0 0 100 100 -3 0x1234\n0\n0\nouter_terrain_plain\n"
+        self.manifest["scene"]["record"] = self.auxiliary("scene.txt", record)
+        self.invoke()
+
+    def test_absolute_windows_manifest_uses_posix_relative_path(self):
+        spec = importlib.util.spec_from_file_location("scene_package_verifier", SCRIPT)
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        package = PureWindowsPath("C:/package")
+        with patch.object(verifier, "Path", PureWindowsPath), patch.object(verifier, "file_at") as file_at:
+            verifier.manifest_file(package, "C:/package/metadata/manifest.json")
+            file_at.assert_called_once_with(package, "metadata/manifest.json")
+
+    def test_required_target_spelling_is_exact(self):
+        for item in self.manifest["files"]:
+            original = item["target"]
+            with self.subTest(target=original):
+                try:
+                    item["target"] = original.swapcase()
+                    self.assertIn("spelling", self.invoke("FAIL")["error"])
+                finally:
+                    item["target"] = original
+        self.manifest["dependencies"][0]["target"] = "resource/custom.brf"
+        self.assertIn("spelling", self.invoke("FAIL")["error"])
+
+    def test_resource_directive_requires_exact_dependency_spelling(self):
+        self.manifest["files"][2]["target"] = "resource/custom.brf"
+        self.manifest["dependencies"][0]["target"] = "resource/custom.brf"
+        self.assertIn("spelling", self.invoke("FAIL")["error"])
+
+    def test_file_targets_cannot_be_ancestors(self):
+        self.add_file("ancestor.bin", "sceneobj", b"file, not directory")
+        self.assertIn("ancestor", self.invoke("FAIL")["error"])
+
+    def test_packaged_target_cannot_conflict_with_external_directory(self):
+        self.add_file("ancestor.bin", "Data", b"file, not directory")
+        self.manifest["dependencies"].append({"source": "module", "target": "data/native.txt"})
+        self.assertIn("ancestor", self.invoke("FAIL", module=False)["error"])
+
+    def test_external_file_cannot_be_ancestor_of_packaged_target(self):
+        self.add_file("child.bin", "Data/native.txt", b"child")
+        self.manifest["dependencies"].append({"source": "module", "target": "data"})
+        self.assertIn("ancestor", self.invoke("FAIL", module=False)["error"])
 
     def test_invalid_scene_list_is_rejected(self):
         self.manifest["scene"]["record"] = self.auxiliary(

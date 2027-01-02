@@ -1,6 +1,6 @@
 /*
  * [INPUT]: Repository Three.js primitives and the shared offline viewer.
- * [OUTPUT]: A deterministic circa-1150 Constantinople schematic, snapshot and HTML with literal script insertion.
+ * [OUTPUT]: A deterministic circa-1150 schematic with sea walls on the displayed land triangles, snapshot and HTML.
  * [POS]: Standalone concept-map generator; no game assets or MOD writes.
  * [PROTOCOL]: Update this header and check AGENTS.md when changing this file.
  */
@@ -11,6 +11,7 @@ import {deflateSync} from 'node:zlib'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {terrainSampler,insetCoast} from './terrain-sample.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const out=resolve(root,process.argv[2]||'.local/constantinople')
@@ -35,6 +36,10 @@ function elevation(x,y){
   const hills=[[555,345,13],[460,340,18],[365,390,20],[265,445,24],[210,325,17],[250,225,16],[415,205,11]]
   return 3+hills.reduce((sum,[a,b,h])=>sum+h*Math.exp(-((x-a)**2+(y-b)**2)/8500),0)
 }
+const w=101,h=81,z=[],weights=[]
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){z.push(elevation(x*10,y*10));weights.push(isLand(x*10,y*10)?255:0)}
+const ground={w,h,step:10,z,split:Buffer.alloc(w*h).toString('base64'),layers:[{name:'turf',scale:4,map:null,weights:Buffer.from(weights).toString('base64')},{name:'pebbles',scale:4,map:null,weights:Buffer.from(weights.map(v=>255-v)).toString('base64')}],river:{plane:0,diffuse:null,bump:null,muddy:false}}
+const displayedHeight=terrainSampler(ground)
 function model(name,build){
   const groups=new Map()
   const add=(geometry,color='stone',x=0,y=0,z=0,rz=0)=>{
@@ -122,17 +127,17 @@ for(const [name,x,y,w,d] of [['埃提乌斯露天蓄水池',214,437,33,22],['阿
 landmark('宙克西普斯浴场',566,310,({box,dome})=>{box(0,0,0,20,23,7,'white');for(const x of [-5,5])for(const y of [-6,6])dome(x,y,7,5,'roof',3)},'公共设施')
 landmark('金门',183,169,({box,arch})=>{arch(0,0,0,10,13,8,'white');for(const x of [-12,12])box(x,0,0,11,11,18,'white');box(0,0,13,16,8,3,'gold')},'城防')
 
-function walls(name,points,height,width,towerEvery=20){
+function walls(name,points,height,width,towerEvery=20,sample=elevation){
   model(name,({box})=>{
     let run=0
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),angle=Math.atan2(b[1]-a[1],b[0]-a[0]),n=Math.ceil(length/8)
       for(let j=0;j<n;j++){
-        const t=(j+.5)/n,x=T.MathUtils.lerp(a[0],b[0],t),y=T.MathUtils.lerp(a[1],b[1],t),z=elevation(x,y)
+        const t=(j+.5)/n,x=T.MathUtils.lerp(a[0],b[0],t),y=T.MathUtils.lerp(a[1],b[1],t),z=sample(x,y)
         box(x,y,z,length/n+.3,width,height,'stone',angle)
         box(x,y,z+height,width*1.2,width*1.2,1,'white',angle)
       }
-      for(let d=run;d<length;d+=towerEvery){const t=d/length,x=T.MathUtils.lerp(a[0],b[0],t),y=T.MathUtils.lerp(a[1],b[1],t);box(x,y,elevation(x,y),width*2.2,width*2.2,height+4,'white',angle)}
+      for(let d=run;d<length;d+=towerEvery){const t=d/length,x=T.MathUtils.lerp(a[0],b[0],t),y=T.MathUtils.lerp(a[1],b[1],t);box(x,y,sample(x,y),width*2.2,width*2.2,height+4,'white',angle)}
       run=(run+length)%towerEvery
     }
   });object(name,name)
@@ -142,8 +147,8 @@ walls('狄奥多西陆墙 · 主墙与塔楼',wallLine,13,3.8,19)
 walls('狄奥多西陆墙 · 外墙',wallLine.map(([x,y])=>[x-10,y]),8,2.5,24)
 pathModel('城外壕沟',wallLine.map(([x,y])=>[x-22,y]),7,'water',.2)
 landmarks.push({id:landmarks.length+1,name:'狄奥多西双重城墙、塔楼与壕沟',x:140,y:355,category:'城防'})
-walls('南侧与博斯普鲁斯海墙',city.slice(0,9),5,1.7,28)
-walls('金角湾海墙',city.slice(8).concat([city[0]]).slice(0,5),5,1.7,28)
+walls('南侧与博斯普鲁斯海墙',insetCoast(city.slice(0,9),[410,330],16),5,1.7,28,displayedHeight)
+walls('金角湾海墙',insetCoast(city.slice(8).concat([city[0]]).slice(0,5),[410,330],16),5,1.7,28,displayedHeight)
 
 for(const [name,x,y] of [['狄奥多西港',365,117],['朱利安 / 索菲亚港',510,139],['尼奥里翁港',594,464],['普罗斯福里翁港',650,435]]){
   landmark(name,x,y,({box})=>{const sign=y>400?1:-1;for(const offset of [-13,0,13])box(offset,sign*7,0,3,24,1.2,'dark');box(0,0,0,32,4,1.5);for(const xx of [-10,10]){box(xx,-sign*5,0,7,6,5);box(xx,-sign*5,5,8,7,2,'roof')}},'港口')
@@ -168,9 +173,6 @@ for(let attempt=0;attempt<30000&&houses<1450;attempt++){
 for(let i=0;i<130;i++){const x=610+random()*115,y=540+random()*60;if(isLand(x,y))object('佩拉居民住宅','house_'+i%6,x,y,elevation(x,y),[1,1,1],random()*.7)}
 for(let i=0;i<220;i++){const x=190+random()*420,y=155+random()*370;if(pointIn(x,y,city)&&!landmarks.some(p=>Math.hypot(x-p.x,y-p.y)<25))object('庭园柏树','cypress',x,y,elevation(x,y),[1,1,1])}
 for(let i=0;i<35;i++){const x=300+random()*480,y=random()>.5?65+random()*45:480+random()*60;if(!isLand(x,y))object('商船','boat',x,y,.3,[1,1,1],random()*6)}
-const w=101,h=81,z=[],weights=[]
-for(let y=0;y<h;y++)for(let x=0;x<w;x++){z.push(elevation(x*10,y*10));weights.push(isLand(x*10,y*10)?255:0)}
-const ground={w,h,step:10,z,split:Buffer.alloc(w*h).toString('base64'),layers:[{name:'turf',scale:4,map:null,weights:Buffer.from(weights).toString('base64')},{name:'pebbles',scale:4,map:null,weights:Buffer.from(weights.map(v=>255-v)).toString('base64')}],river:{plane:0,diffuse:null,bump:null,muddy:false}}
 const data={name:'scn_constantinople_1150_schematic',title:'君士坦丁堡 · 约 1150 年城市示意',revision:'procedural-constantinople-1150-v1',original:objects,proposed:null,request:null,insertedBy:null,removed:null,added:null,originalIds:null,alternate:{},nature:null,spatial:null,ground,focus:null,vertices:[],faces:[],bodies:{},models,textures,interior:'none',indoors:false,missing:[],mapOnly:false,surface:{available:true,extent:[1000,800],grid:[w,h],step:10,water_plane_z:0,water_source:'schematic',layers:['turf','pebbles']},review:null,floraSource:null,floraIssue:null}
 writeFileSync(join(out,'snapshot.json'),JSON.stringify(data))
 writeFileSync(join(out,'landmarks.json'),JSON.stringify({period:'circa 1150 CE',schematic:true,landmarks,city,peninsula,north,asia,mese,wallLine,houseCount:houses},null,2))

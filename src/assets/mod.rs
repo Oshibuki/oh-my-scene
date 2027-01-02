@@ -1,5 +1,5 @@
 /*
- * [INPUT]: module.ini、物品表、BRF、DDS 和可选本体路径
+ * [INPUT]: MOD module.ini、物品表、BRF、DDS，或独立预览的本体资源
  * [OUTPUT]: 本体目录发现、物品表定义、材质贴图缺失证据和 Catalog 几何查询
  * [POS]: 场景预览和定位共用的只读资源索引，源自 OpenBRF Studio 的静态读取逻辑
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -87,6 +87,12 @@ impl Catalog {
     pub fn open(dir: &Path, game: Option<&Path>) -> Result<Self> {
         let project = project::Project::open(dir, game)?;
         let items = models::items(&project.root);
+        Self::load(project, items)
+    }
+    pub fn standalone(game: &Path) -> Result<Self> {
+        Self::load(project::Project::standalone(game)?, HashMap::new())
+    }
+    fn load(project: project::Project, items: HashMap<String, String>) -> Result<Self> {
         let mut catalog = Self {
             project,
             items,

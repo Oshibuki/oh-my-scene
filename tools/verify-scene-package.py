@@ -2,7 +2,7 @@
 """Read-only validation of declared scene-package files and MOD compatibility.
 
 [INPUT]: schema-1 manifest, package files, optional isolated baseline MOD
-[OUTPUT]: JSON evidence and exit code 0 PASS, 1 FAIL, or 2 INCOMPLETE
+[OUTPUT]: JSON evidence, exact install-path checks and exit code 0 PASS, 1 FAIL, or 2 INCOMPLETE
 [POS]: delivery check; does not install, parse BRF/DDS, or replace engine testing
 [PROTOCOL]: Changes require checking tools/AGENTS.md and tests/AGENTS.md.
 """
@@ -117,7 +117,9 @@ def scene_record(path, scene):
     require(len(lines) == 4 and all(lines), "scene record must contain exactly four nonempty lines")
     words = lines[0].split()
     require(len(words) == 11 and words[0] == scene["id"], "invalid scene header or scene id")
-    require(words[2].isdigit(), "invalid scene flags")
+    flags = words[2].lstrip("0") or "0"
+    require(re.fullmatch(r"[0-9]+", words[2]) and len(flags) <= 10 and int(flags) <= 0xFFFFFFFF,
+            "invalid scene flags")
     values = [float(x) for x in words[5:10]]
     require(all(math.isfinite(x) for x in values), "nonfinite scene dimensions or water level")
     require(values[0] <= values[2] and values[1] <= values[3], "invalid scene bounds")
@@ -132,7 +134,7 @@ def manifest_file(package, value):
     path = Path(value)
     if path.is_absolute():
         try:
-            value = str(path.relative_to(package))
+            value = path.relative_to(package).as_posix()
         except ValueError as e:
             raise Invalid("manifest must be inside the package") from e
     return file_at(package, value)
@@ -154,7 +156,15 @@ def verify(package_name, manifest_name, module_name=None):
     fields(manifest, ("schema_version", "files", "dependencies", "scene", "props", "module_ini"))
     require(type(manifest["schema_version"]) is int and manifest["schema_version"] == 1,
             "unsupported schema_version")
-    sources, targets = set(), {}
+    sources, targets, required_targets = set(), {}, set()
+
+    def file_target(target):
+        key = target.casefold()
+        parts = key.split("/")
+        require(not any("/".join(parts[:i]) in required_targets for i in range(1, len(parts)))
+                and not any(other.startswith(key + "/") for other in required_targets),
+                "file target is an ancestor of another required file: " + target)
+        required_targets.add(key)
 
     def checked_file(item, installed=False):
         fields(item, ("path", "target", "sha256") if installed else ("path", "sha256"))
@@ -169,6 +179,7 @@ def verify(package_name, manifest_name, module_name=None):
         path = checked_file(item, installed=True)
         target = relative(item["target"])
         require(target.casefold() not in targets, "duplicate MOD target")
+        file_target(target)
         targets[target.casefold()] = (target, path, item["sha256"])
     require(targets, "package has no files")
     scene = fields(manifest["scene"], ("id", "sco", "record", "terrain_code"))
@@ -176,6 +187,7 @@ def verify(package_name, manifest_name, module_name=None):
             "invalid scene id")
     require(relative(scene["sco"]) == "SceneObj/" + scene["id"] + ".sco", "SCO target differs from scene id")
     require(scene["sco"].casefold() in targets, "scene SCO is not packaged")
+    require(targets[scene["sco"].casefold()][0] == scene["sco"], "scene SCO target spelling differs")
     require(isinstance(scene["terrain_code"], str) and re.fullmatch(r"0x[0-9a-fA-F]+", scene["terrain_code"]),
             "invalid terrain code")
     scene_record(checked_file(scene["record"]), scene)
@@ -192,10 +204,12 @@ def verify(package_name, manifest_name, module_name=None):
         expected = digest(dep["sha256"]) if "sha256" in dep else None
         if dep["source"] == "package":
             require(key in targets, "declared package dependency is missing: " + target)
+            require(targets[key][0] == target, "dependency target spelling differs: " + target)
             if expected:
                 require(expected == targets[key][2], "dependency hash differs from file hash")
         else:
             require(key not in targets, "external dependency conflicts with packaged target")
+            file_target(target)
             if module is None:
                 incomplete.append("external dependency requires --module: " + target)
             else:
@@ -211,8 +225,10 @@ def verify(package_name, manifest_name, module_name=None):
                 "append file only accepts module resource loading directives")
         resource = words[1].strip()
         require(re.fullmatch(r"[A-Za-z0-9_-]+", resource), "invalid module resource name")
-        key = ("Resource/" + resource + ".brf").casefold()
+        target = "Resource/" + resource + ".brf"
+        key = target.casefold()
         require(key not in loaded and key in dependencies, "duplicate or undeclared loaded BRF dependency")
+        require(dependencies[key]["target"] == target, "loaded BRF target spelling differs: " + target)
         loaded.add(key)
     for key in targets:
         if key.endswith((".brf", ".dds")):
@@ -223,6 +239,7 @@ def verify(package_name, manifest_name, module_name=None):
     prop_spec = fields(manifest["props"], ("target", "baselines"))
     require(prop_spec["target"] == "scene_props.txt" and "scene_props.txt" in targets,
             "complete scene_props.txt must be packaged")
+    require(targets["scene_props.txt"][0] == prop_spec["target"], "scene_props target spelling differs")
     new_path = targets["scene_props.txt"][1]
     new_props = props(new_path)
     baselines = {}

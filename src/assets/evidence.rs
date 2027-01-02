@@ -1,6 +1,6 @@
 /*
  * [INPUT]: assets 共用的资源加载顺序、DDS 枚举和 MOD 定义表
- * [OUTPUT]: 实际文件内容指纹、加载缺失项，不输出本机绝对路径
+ * [OUTPUT]: 原始文件字节指纹、与加载器一致的容错文本解析和缺失项，不输出本机绝对路径
  * [POS]: 显式验证命令的资源证据；普通预览不扫描全部资源字节
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -61,7 +61,8 @@ pub fn fingerprint(root: &Path, game: Option<&Path>) -> Result<Fingerprint> {
     }
     ensure!(paths.len() <= 100_000, "资源指纹文件过多");
     let mut unresolved = vec![];
-    let ini = fs::read_to_string(p.root.join("module.ini"))?;
+    let ini = fs::read(p.root.join("module.ini"))?;
+    let ini = String::from_utf8_lossy(&ini);
     for (is_mod, name) in directives(&ini) {
         let base = if is_mod { "Resource" } else { "CommonRes" };
         let found = p.archives.iter().any(|path| {

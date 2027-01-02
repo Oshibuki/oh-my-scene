@@ -1,6 +1,6 @@
 /*
  * [INPUT]: A schematic snapshot and a local Native asset snapshot exported by the Rust viewer.
- * [OUTPUT]: A separate read-only city preview with Native buildings, walls, trees, ships and textures.
+ * [OUTPUT]: A separate city preview with Native assets, inset sea walls and triangle-matched terrain support.
  * [POS]: Reuses parsed BRF/DDS data; never reads or writes a game installation directly.
  * [PROTOCOL]: Update this header and check AGENTS.md when changing this file.
  */
@@ -9,6 +9,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {terrainSampler,insetCoast} from './terrain-sample.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const houseMeshes=Object.fromEntries(Array.from({length:6},(_,i)=>['house_'+i,'stone_house_'+String.fromCharCode(97+i)]))
@@ -89,12 +90,7 @@ export function applyWarbandAssets(data,palette){
   result.original=result.original.filter(o=>!wallNames.has(o.mesh))
   for(const name of wallNames)delete result.models[name]
   const ground=result.ground
-  const elevation=(x,y)=>{
-    const gx=Math.max(0,Math.min(ground.w-1,x/ground.step)),gy=Math.max(0,Math.min(ground.h-1,y/ground.step))
-    const a=Math.floor(gx),b=Math.floor(gy),c=Math.min(a+1,ground.w-1),d=Math.min(b+1,ground.h-1),u=gx-a,v=gy-b
-    const z=(x,y)=>ground.z[y*ground.w+x]
-    return (1-v)*((1-u)*z(a,b)+u*z(c,b))+v*((1-u)*z(a,d)+u*z(c,d))
-  }
+  const elevation=terrainSampler(ground)
   let wallObjects=0
   const add=(name,mesh,x,y,size,angle)=>{
     const c=Math.cos(angle),s=Math.sin(angle)
@@ -117,8 +113,8 @@ export function applyWarbandAssets(data,palette){
   }
   walls('狄奥多西主墙',wallLine,13,3.8,true)
   walls('狄奥多西外墙',wallLine.map(([x,y])=>[x-10,y]),8,2.5,false)
-  walls('南侧与博斯普鲁斯海墙',city.slice(0,9),5,1.7,true)
-  walls('金角湾海墙',city.slice(8).concat([city[0]]).slice(0,5),5,1.7,true)
+  walls('南侧与博斯普鲁斯海墙',insetCoast(city.slice(0,9),[410,330],16),5,1.7,true)
+  walls('金角湾海墙',insetCoast(city.slice(8).concat([city[0]]).slice(0,5),[410,330],16),5,1.7,true)
   result.original.forEach((o,id)=>o.id=id)
   for(const layer of ground.layers){
     const source=palette.ground?.layers?.find(v=>v.name===layer.name)

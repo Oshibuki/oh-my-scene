@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 单句地形描述、生成参数、本体目录、可选地形码或场景与标签
- * [OUTPUT]: 只读地形、估算植被、可保存请求和独立预览
+ * [OUTPUT]: 只读地形、估算植被、可保存请求，以及无需 MOD 的本体资源预览
  * [POS]: 连接 CLI、场景地表及离线导出
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -147,7 +147,7 @@ pub fn run(cli: &Cli, q: &Query) -> Result<Value> {
         &s,
         game.as_deref(),
         level,
-        needs_models && !p.root.as_os_str().is_empty(),
+        needs_models && (!p.root.as_os_str().is_empty() || game.is_some()),
     );
     let plan = request
         .map(|req| crate::edit::plan(&world, serde_json::from_value(req)?))
@@ -218,5 +218,46 @@ fn sentence_preview_and_cli_share_code_and_surface() -> Result<()> {
     assert_eq!(data["surface"]["extent"], result["surface"]["extent"]);
     assert!(data.get("confirmation").is_none());
     assert!(data.get("tab").is_none_or(Value::is_null));
+    Ok(())
+}
+
+#[cfg(all(test, feature = "desktop"))]
+#[test]
+fn sentence_preview_loads_game_resources_without_a_module() -> Result<()> {
+    use std::fs;
+    let game = tempfile::tempdir()?;
+    fs::create_dir(game.path().join("CommonRes"))?;
+    fs::create_dir(game.path().join("Data"))?;
+    let flags = (1000u64 << 32) | 0x400000 | 4;
+    fs::write(
+        game.path().join("Data/flora_kinds.txt"),
+        format!("1\npine {flags} 1\n pine_a 0\n"),
+    )?;
+    let mut brf = vec![];
+    let text = |bytes: &mut Vec<u8>, value: &str| {
+        bytes.extend((value.len() as u32).to_le_bytes());
+        bytes.extend(value.as_bytes());
+    };
+    text(&mut brf, "mesh");
+    brf.extend(1u32.to_le_bytes());
+    text(&mut brf, "pine_a");
+    brf.extend(0u32.to_le_bytes());
+    text(&mut brf, "none");
+    brf.extend([0; 20]);
+    text(&mut brf, "end");
+    fs::write(game.path().join("CommonRes/trees.brf"), brf)?;
+    let data = from_prompt("小型平原茂密植被", Some(game.path()))?;
+    assert_eq!(data["mapOnly"], false);
+    assert!(data["nature"]["summary"]["total"].as_u64().unwrap() > 0);
+    assert!(!data["models"]["pine_a"].as_array().unwrap().is_empty());
+    assert_eq!(data["nature"]["summary"]["missing_models"], json!([]));
+    assert!(
+        data["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|issue| !issue.as_str().unwrap().contains("无法读取 BRF"))
+    );
+    assert!(!game.path().join("module.ini").exists());
     Ok(())
 }

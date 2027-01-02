@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 一句中英文地形描述
- * [OUTPUT]: 有界、确定性的地形参数与识别摘要
+ * [OUTPUT]: 有界、确定性的地形参数与识别摘要，统一别名否定并拒绝未支持的尺寸和道路
  * [POS]: 本地关键词生成，不调用模型或写入 MOD
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -15,6 +15,29 @@ pub(super) struct Description {
 fn contains(text: &str, words: &[&str]) -> bool {
     words.iter().any(|word| text.contains(word))
 }
+fn english_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .any(|token| token == word)
+}
+fn numeric_size(text: &str) -> bool {
+    const NUMERALS: &str = "零〇一二三四五六七八九十百千万亿两壹贰叁肆伍陆柒捌玖拾佰仟萬億";
+    text.chars().any(char::is_numeric)
+        || text.char_indices().any(|(i, c)| {
+            if !NUMERALS.contains(c) {
+                return false;
+            }
+            let rest = text[i..].trim_start_matches(|c| NUMERALS.contains(c));
+            text[i..]
+                .chars()
+                .take_while(|c| NUMERALS.contains(*c))
+                .take(2)
+                .count()
+                > 1
+                || ["米", "公尺", "公里", "m", "×", "x", "乘"]
+                    .iter()
+                    .any(|unit| rest.trim_start().starts_with(unit))
+        })
+}
 
 pub(super) fn parse(text: &str) -> Result<Description> {
     let text = text.trim().to_lowercase();
@@ -23,33 +46,11 @@ pub(super) fn parse(text: &str) -> Result<Description> {
         "请输入 1 至 500 个字符的单行地形描述"
     );
     ensure!(
-        !contains(
-            &text,
-            &[
-                "城堡", "村庄", "道路", "城镇", "建筑", "castle", "village", "road", "town",
-                "building"
-            ]
-        ),
+        !contains(&text, &["城堡", "村庄", "道路", "公路", "城镇", "建筑"])
+            && !["castle", "village", "road", "town", "building"]
+                .iter()
+                .any(|word| english_word(&text, word)),
         "本地生成目前支持地形、河流与植被密度，不支持建筑、道路或城镇"
-    );
-    ensure!(
-        !contains(&text, &["无森林", "不要森林", "没有森林", "no forest"]),
-        "请直接描述目标地貌，例如：平原、无植被、无河流"
-    );
-    for prefix in ["无", "不要", "没有", "no ", "without "] {
-        for feature in [
-            "雪", "沙漠", "草原", "山", "丘陵", "平原", "森林", "snow", "desert", "steppe",
-            "mountain", "hill", "plain", "forest",
-        ] {
-            ensure!(
-                !text.contains(&format!("{prefix}{feature}")),
-                "暂不支持否定地貌，请直接描述目标地貌，例如：平坦草原无河流"
-            );
-        }
-    }
-    ensure!(
-        !text.chars().any(|c| c.is_ascii_digit()),
-        "当前尺寸支持“小型、中型、大型”，暂不支持数字尺寸"
     );
     let biomes: &[(&str, u32, &[&str])] = &[
         ("雪地", 4, &["雪", "snow"]),
@@ -57,6 +58,27 @@ pub(super) fn parse(text: &str) -> Result<Description> {
         ("森林", 11, &["森林", "林地", "forest", "woodland"]),
         ("草原", 2, &["草原", "steppe"]),
     ];
+    let mountains = &["山", "mountain"];
+    let hills = &["丘陵", "起伏", "hill"];
+    let plains = &["平原", "平坦", "plain", "flat"];
+    for prefix in ["无", "不要", "没有", "no ", "without "] {
+        for feature in biomes
+            .iter()
+            .flat_map(|(_, _, words)| words.iter())
+            .chain(mountains)
+            .chain(hills)
+            .chain(plains)
+        {
+            ensure!(
+                !text.contains(&format!("{prefix}{feature}")),
+                "暂不支持否定地貌，请直接描述目标地貌，例如：平坦草原无河流"
+            );
+        }
+    }
+    ensure!(
+        !numeric_size(&text),
+        "当前尺寸支持“小型、中型、大型”，暂不支持数字尺寸"
+    );
     let selected: Vec<_> = biomes
         .iter()
         .filter(|(_, _, words)| contains(&text, words))
@@ -68,9 +90,9 @@ pub(super) fn parse(text: &str) -> Result<Description> {
     let (biome, region) = selected
         .first()
         .map_or(("平原", 3), |entry| (entry.0, entry.1));
-    let mountains = contains(&text, &["山", "mountain"]);
-    let hills = contains(&text, &["丘陵", "起伏", "hill"]);
-    let plains = contains(&text, &["平原", "平坦", "plain", "flat"]);
+    let mountains = contains(&text, mountains);
+    let hills = contains(&text, hills);
+    let plains = contains(&text, plains);
     ensure!(
         !(mountains && plains),
         "平坦与山地描述冲突，请选择一种起伏程度"

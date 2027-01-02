@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [INPUT]: A built Linux executable, repository icon, prefix, XDG_DATA_HOME and optional desktop shortcut.
+# [INPUT]: A built Linux executable at an absolute or relative path, repository icon, prefix, XDG_DATA_HOME and optional desktop shortcut.
 # [OUTPUT]: User-local executable, desktop entry, application icon and optional desktop shortcut.
 # [POS]: Install an existing build without root privileges or build dependencies.
 # [PROTOCOL]: Update this header and check AGENTS.md when changing this file.
@@ -42,6 +42,7 @@ while (($#)); do
 done
 
 [[ $(uname -s) == Linux ]] || { echo 'This installer requires Linux.' >&2; exit 1; }
+binary=$(realpath -m -- "$binary")
 [[ -f $binary && -x $binary ]] || {
   echo "Executable not found: $binary. Run npm ci && npm run build first." >&2
   exit 1

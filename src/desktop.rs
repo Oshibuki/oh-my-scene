@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 工作簿目录的桌面实例锁、CLI 私有管道或用户选择的 MOD 和本体目录、共用的场景快照与 Tauri 2
- * [OUTPUT]: 单句地形预览、启动时只读检查版本、本机应用窗口、场景检索、工作簿预览、确认应用地形码或 SCO、通用 Agent 提示词、当前窗口摘要与 PNG 文件
+ * [OUTPUT]: 单句地形预览、独立窗口唤醒、只读版本检查、场景检索、工作簿预览、受控应用、Agent 提示词、当前窗口摘要与 PNG
  * [POS]: 单窗口桌面，只有已展示的草稿可经本机确认进入事务
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -198,12 +198,17 @@ async fn base_folder(state: State<'_, Session>) -> Reply<bool> {
     Ok(true)
 }
 #[tauri::command]
-fn workspace(window: tauri::Window) -> Reply<Value> {
+fn wake_up(window: tauri::Window) -> Reply<bool> {
     let path = draft::base().map_err(|e| e.to_string())?.join("raise");
     if std::fs::remove_file(path).is_ok() {
         let _ = window.unminimize();
         let _ = window.set_focus();
+        return Ok(true);
     }
+    Ok(false)
+}
+#[tauri::command]
+fn workspace() -> Reply<Value> {
     draft::read().map(|b| b.index()).map_err(|e| e.to_string())
 }
 async fn background<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Reply<T> {
@@ -458,6 +463,7 @@ fn launch(
             visible_scene,
             library,
             base_folder,
+            wake_up,
             workspace,
             load_tab,
             tab_action,

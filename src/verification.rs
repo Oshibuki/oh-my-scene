@@ -1,6 +1,6 @@
 /*
  * [INPUT]: 最终草稿、场景定义、验证规范及可选旧报告
- * [OUTPUT]: 内容身份、资源字节指纹、绑定与固定地形缺失、路线和约束、旧证据失效原因
+ * [OUTPUT]: 内容身份、资源字节指纹、绑定与固定或随机地形缺失、路线和约束、旧证据失效原因
  * [POS]: 只读静态验收报告，不持久化工作簿状态，不授权应用或部署
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -392,8 +392,10 @@ pub fn run(t: &Tab, input: &str, against: Option<&Path>, out: Option<&Path>) -> 
     };
     let world = World::read(&p, &s, t.game.as_deref(), t.level, true);
     unresolved.extend(world.issue.iter().cloned());
-    if crate::terrain::Source::of(&p.sites[&s.name]) == crate::terrain::Source::Fixed
-        && world.land.mesh.is_none()
+    if matches!(
+        crate::terrain::Source::of(&p.sites[&s.name]),
+        crate::terrain::Source::Fixed | crate::terrain::Source::Random
+    ) && world.land.mesh.is_none()
     {
         unresolved.push(format!(
             "terrain:{}",

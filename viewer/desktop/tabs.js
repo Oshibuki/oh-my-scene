@@ -1,6 +1,6 @@
 /*
  * [INPUT]: Tauri 工作簿、草稿版本、共享三维视口
- * [OUTPUT]: 多标签切换与导航通知、历史、实时刷新、独立只读地形预览和受控应用
+ * [OUTPUT]: 多标签切换与导航通知、独立于预览刷新的窗口唤醒、历史、只读地形预览和受控应用
  * [POS]: 只保留一个活动 WebGL 上下文，视角按标签保存
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -108,10 +108,15 @@ export function workbench(show,browse,problem,navigate){
     else if(updated)viewer.notify(tab.dirty?'草稿已更新 · v'+tab.version:'已载入原场景')
   }
   async function refresh(){
-    if(standalone)return
     if(busy){again=true;return}
     busy=true
     try{
+      const raised=await invoke('wake_up')
+      if(raised){
+        navigate()
+        if(standalone){standalone=false;loaded='';leave()}
+      }
+      if(standalone)return
       const next=await invoke('workspace')
       if(standalone)return
       if(book?.sequence===next.sequence&&loaded)return

@@ -1,6 +1,6 @@
 /*
  * [INPUT]: Repository Three.js primitives and the shared offline viewer.
- * [OUTPUT]: A deterministic circa-1150 schematic with sea walls on the displayed land triangles, snapshot and HTML.
+ * [OUTPUT]: A deterministic circa-1150 schematic with supported sea walls clear of complete house footprints, snapshot and HTML.
  * [POS]: Standalone concept-map generator; no game assets or MOD writes.
  * [PROTOCOL]: Update this header and check AGENTS.md when changing this file.
  */
@@ -147,8 +147,12 @@ walls('狄奥多西陆墙 · 主墙与塔楼',wallLine,13,3.8,19)
 walls('狄奥多西陆墙 · 外墙',wallLine.map(([x,y])=>[x-10,y]),8,2.5,24)
 pathModel('城外壕沟',wallLine.map(([x,y])=>[x-22,y]),7,'water',.2)
 landmarks.push({id:landmarks.length+1,name:'狄奥多西双重城墙、塔楼与壕沟',x:140,y:355,category:'城防'})
-walls('南侧与博斯普鲁斯海墙',insetCoast(city.slice(0,9),[410,330],16),5,1.7,28,displayedHeight)
-walls('金角湾海墙',insetCoast(city.slice(8).concat([city[0]]).slice(0,5),[410,330],16),5,1.7,28,displayedHeight)
+const seaWallWidth=1.7,seaWallPaths=[
+  ['南侧与博斯普鲁斯海墙',insetCoast(city.slice(0,9),[410,330],16)],
+  ['金角湾海墙',insetCoast(city.slice(8).concat([city[0]]).slice(0,5),[410,330],16)]
+]
+for(const [name,path] of seaWallPaths)walls(name,path,5,seaWallWidth,28,displayedHeight)
+const seaWallRadius=seaWallWidth*1.1*Math.SQRT2
 
 for(const [name,x,y] of [['狄奥多西港',365,117],['朱利安 / 索菲亚港',510,139],['尼奥里翁港',594,464],['普罗斯福里翁港',650,435]]){
   landmark(name,x,y,({box})=>{const sign=y>400?1:-1;for(const offset of [-13,0,13])box(offset,sign*7,0,3,24,1.2,'dark');box(0,0,0,32,4,1.5);for(const xx of [-10,10]){box(xx,-sign*5,0,7,6,5);box(xx,-sign*5,5,8,7,2,'roof')}},'港口')
@@ -158,6 +162,11 @@ landmarks.push({id:landmarks.length+1,name:'金角湾封锁铁链',x:710,y:455,c
 landmarks.push({id:landmarks.length+1,name:'加拉塔 / 佩拉居民区',x:686,y:565,category:'城区'})
 
 for(let variant=0;variant<6;variant++)model('house_'+variant,({box,roof})=>{const w=4+variant%3,d=5+variant%2,h=3+variant%4;box(0,0,0,w,d,h,variant%2?'white':'stone');roof(0,0,h,w+.6,d+.6,2.5,'roof')})
+const houseRadii=Array.from({length:6},(_,v)=>{
+  let x=0,y=0
+  for(const part of models['house_'+v])for(let i=0;i<part.p.length;i+=3){x=Math.max(x,Math.abs(part.p[i]));y=Math.max(y,Math.abs(part.p[i+1]))}
+  return Math.hypot(x,y)
+})
 model('cypress',({cylinder})=>{cylinder(0,0,0,.35,3,'dark');cylinder(0,0,2,1.5,7,'garden',0,8)})
 model('boat',({add,box,cylinder})=>{add(new T.SphereGeometry(1,8,5,0,Math.PI*2,0,Math.PI/2).rotateX(-Math.PI/2).scale(2,5,1),'dark',0,0,.2);cylinder(0,0,.2,.15,5,'dark');box(1,0,3,.2,3,2,'white')})
 let state=1150
@@ -168,7 +177,9 @@ for(let attempt=0;attempt<30000&&houses<1450;attempt++){
   const x=170+random()*520,y=135+random()*405
   if(!pointIn(x,y,city)||elevation(x,y)<3||landmarks.some(p=>Math.hypot(x-p.x,y-p.y)<(p.name.includes('竞技场')?48:p.name.includes('皇宫')?48:25))||lineDistance(x,y,mese)<9||lineDistance(x,y,wallLine)<16)continue
   if(lineDistance(x,y,[[350,245],[330,420],[150,525]])<7)continue
-  const v=Math.floor(random()*6);object('城区住宅 '+(houses+1),'house_'+v,x,y,elevation(x,y),[1,1,1],(random()-.5)*.8);houses++
+  const v=Math.floor(random()*6)
+  if(seaWallPaths.some(([,path])=>lineDistance(x,y,path)<=houseRadii[v]+seaWallRadius))continue
+  object('城区住宅 '+(houses+1),'house_'+v,x,y,elevation(x,y),[1,1,1],(random()-.5)*.8);houses++
 }
 for(let i=0;i<130;i++){const x=610+random()*115,y=540+random()*60;if(isLand(x,y))object('佩拉居民住宅','house_'+i%6,x,y,elevation(x,y),[1,1,1],random()*.7)}
 for(let i=0;i<220;i++){const x=190+random()*420,y=155+random()*370;if(pointIn(x,y,city)&&!landmarks.some(p=>Math.hypot(x-p.x,y-p.y)<25))object('庭园柏树','cypress',x,y,elevation(x,y),[1,1,1])}
